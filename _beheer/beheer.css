@@ -228,3 +228,6 @@ input[type="date"] { width: 100%; min-height: 46px; padding: .5rem .7rem; border
   .dagrij .tijden { grid-column: 1 / -1; }
   .dagrij input[type="time"] { flex: 1; width: auto; }
 }
+
+.toon { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--dim); margin-top: -.25rem; cursor: pointer; }
+.toon input { width: 1.1rem; height: 1.1rem; margin: 0; }

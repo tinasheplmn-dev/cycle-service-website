@@ -49,6 +49,7 @@
     if (moetWijzigen) location.hash = '#instellingen';
     route();
   }
+  $('[data-toon-ww]').addEventListener('change', function (e) { $('[data-inlog]').wachtwoord.type = e.target.checked ? 'text' : 'password'; });
   $('[data-inlog]').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target, knop = $('button', f), fout = $('[data-inlog-fout]');

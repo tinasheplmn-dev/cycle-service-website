@@ -31,14 +31,14 @@ module.exports = function maakBeheer(c) {
   /* ---------- wachtwoord ---------- */
   function hash(wachtwoord) {
     const zout = crypto.randomBytes(16);
-    const h = crypto.scryptSync(String(wachtwoord), zout, 64, { N: 16384, r: 8, p: 1 });
+    const h = crypto.scryptSync(String(wachtwoord).trim(), zout, 64, { N: 16384, r: 8, p: 1 });
     return `scrypt$16384$8$1$${zout.toString('base64')}$${h.toString('base64')}`;
   }
   function klopt(wachtwoord, opgeslagen) {
     const [soort, N, r, p, zout, h] = String(opgeslagen || '').split('$');
     if (soort !== 'scrypt') return false;
     const verwacht = Buffer.from(h, 'base64');
-    const echt = crypto.scryptSync(String(wachtwoord), Buffer.from(zout, 'base64'), verwacht.length, { N: +N, r: +r, p: +p });
+    const echt = crypto.scryptSync(String(wachtwoord).trim(), Buffer.from(zout, 'base64'), verwacht.length, { N: +N, r: +r, p: +p });
     return crypto.timingSafeEqual(echt, verwacht);
   }
   const account = () => leesJson('beheer', null);
@@ -75,6 +75,12 @@ module.exports = function maakBeheer(c) {
     }
     return null;
   }
+  /* tijdelijk wachtwoord zonder tekens die op elkaar lijken (geen l, I, 1, O, 0), bijv. fiets-k7m3-p9tx-r4hw */
+  function leesbaarWachtwoord() {
+    const t = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const groep = () => Array.from(crypto.randomBytes(4), b => t[b % t.length]).join('');
+    return ['fiets', groep(), groep(), groep()].join('-');
+  }
   function opstart() {
     const env = process.env.BEHEER_WACHTWOORD || process.env.BEHEER_TOKEN || '';
     const gebruiker = String(process.env.BEHEER_GEBRUIKER || 'jay').trim().toLowerCase();
@@ -87,7 +93,7 @@ module.exports = function maakBeheer(c) {
     }
     /* geen vast standaardwachtwoord: zonder BEHEER_WACHTWOORD een willekeurig wachtwoord, alleen te lezen
        in de console en in DATA_MAP/eerste-wachtwoord.txt (die verdwijnt zodra Jay een eigen wachtwoord kiest) */
-    const eerste = env || crypto.randomBytes(9).toString('base64url');
+    const eerste = env || leesbaarWachtwoord();
     schrijfJson('beheer', { gebruiker: (a && a.gebruiker) || gebruiker, hash: hash(eerste), moetWijzigen: true, gewijzigd: new Date().toISOString(), ...(reset ? { resetGedaan: reset } : {}) });
     sessies.clear();
     if (!env) {
