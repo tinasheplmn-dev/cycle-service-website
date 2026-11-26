@@ -115,7 +115,7 @@ Hoe het werkt: de server maakt elke pagina uit de gebouwde HTML plus `DATA_MAP/i
 
 ## Tweestapsverificatie
 
-Optioneel, aan te zetten in Instellingen: naast het wachtwoord een code van 6 cijfers uit een authenticator-app (TOTP, werkt met Google Authenticator, Microsoft Authenticator en de wachtwoordapp van de iPhone). Het geheim kun je op de telefoon met een link openen of overtypen. Een code werkt maar één keer; ook een inlogpoging zonder code telt mee voor de blokkade. Telefoon kwijt: `BEHEER_WACHTWOORD` plus `BEHEER_RESET=1` zet een nieuw wachtwoord en haalt de tweestapsverificatie weg.
+Optioneel, aan te zetten in Instellingen: naast het wachtwoord een code van 6 cijfers uit een authenticator-app (TOTP, werkt met Google Authenticator, Microsoft Authenticator en de wachtwoordapp van de iPhone). Het geheim kun je op de telefoon met een link openen of overtypen. Een code werkt maar één keer; ook een inlogpoging zonder code telt mee voor de blokkade. Telefoon kwijt: zet `BEHEER_RESET` in Railway op een nieuwe waarde (zie "Uitrollen"); dat geeft een nieuw tijdelijk wachtwoord en haalt de tweestapsverificatie weg.
 
 ## Snelheid en mobiel
 
