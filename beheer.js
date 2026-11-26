@@ -22,7 +22,7 @@ const crypto = require('node:crypto');
 const H = require('./_bouw/html.js');
 
 module.exports = function maakBeheer(c) {
-  const { INSTELLINGEN, json, leesJsonBody, leesBody, ontsmet, leesJson, schrijfJson, lees, schrijf, catalogus, inhoud, diensten, winkelInstellingen, binnenLimiet, wisLimiet, telling, ipVan, standaardSeo, dataMap, PAGINAS } = c;
+  const { INSTELLINGEN, json, leesJsonBody, leesBody, ontsmet, leesJson, schrijfJson, lees, schrijf, catalogus, inhoud, diensten, openingstijden, winkelInstellingen, binnenLimiet, wisLimiet, telling, ipVan, standaardSeo, dataMap, PAGINAS } = c;
   const MAP = path.join(INSTELLINGEN.root, '_beheer');
   const COOKIE = INSTELLINGEN.https ? '__Host-cs_beheer' : 'cs_beheer';
   const IDLE = 2 * 3600 * 1000, MAX = 12 * 3600 * 1000;
@@ -77,17 +77,23 @@ module.exports = function maakBeheer(c) {
   }
   function opstart() {
     const env = process.env.BEHEER_WACHTWOORD || process.env.BEHEER_TOKEN || '';
+    const gebruiker = String(process.env.BEHEER_GEBRUIKER || 'jay').trim().toLowerCase();
+    /* BEHEER_RESET werkt één keer per waarde: zet hem op iets nieuws (bijv. de datum) om opnieuw te beginnen */
+    const reset = String(process.env.BEHEER_RESET || '').trim();
     const a = account();
-    if (a && !(process.env.BEHEER_RESET === '1' && env)) return;
+    if (a && (!reset || reset === a.resetGedaan)) {
+      if (!a.gebruiker) schrijfJson('beheer', { ...a, gebruiker });
+      return;
+    }
     /* geen vast standaardwachtwoord: zonder BEHEER_WACHTWOORD een willekeurig wachtwoord, alleen te lezen
        in de console en in DATA_MAP/eerste-wachtwoord.txt (die verdwijnt zodra Jay een eigen wachtwoord kiest) */
     const eerste = env || crypto.randomBytes(9).toString('base64url');
-    schrijfJson('beheer', { hash: hash(eerste), moetWijzigen: true, gewijzigd: new Date().toISOString() });
+    schrijfJson('beheer', { gebruiker: (a && a.gebruiker) || gebruiker, hash: hash(eerste), moetWijzigen: true, gewijzigd: new Date().toISOString(), ...(reset ? { resetGedaan: reset } : {}) });
     sessies.clear();
     if (!env) {
       fs.writeFileSync(path.join(dataMap, 'eerste-wachtwoord.txt'), eerste + '\n', { mode: 0o600 });
       console.log(`Beheer: eerste wachtwoord is ${eerste} (ook in ${path.join(dataMap, 'eerste-wachtwoord.txt')}); bij de eerste keer inloggen kies je een eigen wachtwoord.`);
-    } else console.log(a ? 'Beheer: wachtwoord teruggezet vanuit BEHEER_WACHTWOORD. Haal BEHEER_RESET weer weg.' : 'Beheer: eerste wachtwoord ingesteld vanuit BEHEER_WACHTWOORD; bij de eerste keer inloggen kies je een eigen wachtwoord.');
+    } else console.log(a ? 'Beheer: wachtwoord teruggezet vanuit BEHEER_WACHTWOORD.' : 'Beheer: eerste wachtwoord ingesteld vanuit BEHEER_WACHTWOORD; bij de eerste keer inloggen kies je een eigen wachtwoord.');
   }
 
   /* ---------- sessies ---------- */
@@ -485,13 +491,63 @@ module.exports = function maakBeheer(c) {
       return json(res, 200, { ok: true });
     }
 
+    /* openingstijden, vakantiemelding, bedrijfsgegevens en gebruikersnaam */
+    if (deel === 'instellingen' && m === 'GET') {
+      const i = inhoud();
+      return json(res, 200, { ok: true, openingstijden: openingstijden(i), mededeling: { tekst: '', van: '', tot: '', gesloten: false, ...i.mededeling }, bedrijf: { kvk: '', btw: '', ...i.bedrijf }, gebruiker: (account() || {}).gebruiker || 'jay' });
+    }
+    if (deel === 'openingstijden' && m === 'PUT') {
+      const TIJD = /^([01]\d|2[0-3]):[0-5]\d$/;
+      const nieuw = {};
+      for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+        const x = (body.dagen || {})[d] || {};
+        const status = ['open', 'afspraak', 'gesloten'].includes(x.status) ? x.status : 'gesloten';
+        if (status === 'open') {
+          if (!TIJD.test(x.van || '') || !TIJD.test(x.tot || '') || x.van >= x.tot) return json(res, 400, { ok: false, fout: 'Controleer de tijden: de openingstijd moet vóór de sluitingstijd liggen.' });
+          nieuw[d] = { status, van: x.van, tot: x.tot };
+        } else nieuw[d] = { status };
+      }
+      const alles = leesJson('inhoud', {}); alles.openingstijden = nieuw;
+      schrijfJson('inhoud', alles);
+      log(req, 'openingstijden aangepast');
+      return json(res, 200, { ok: true, openingstijden: openingstijden() });
+    }
+    if (deel === 'mededeling' && m === 'PUT') {
+      const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+      const md = { tekst: tekstVeld(body.tekst, 200), van: DATUM.test(body.van || '') ? body.van : '', tot: DATUM.test(body.tot || '') ? body.tot : '', gesloten: !!body.gesloten };
+      if (md.van && md.tot && md.van > md.tot) return json(res, 400, { ok: false, fout: 'De einddatum ligt vóór de begindatum.' });
+      const alles = leesJson('inhoud', {}); alles.mededeling = md;
+      schrijfJson('inhoud', alles);
+      log(req, md.tekst ? `melding: ${md.tekst.slice(0, 60)}` : 'melding weggehaald');
+      return json(res, 200, { ok: true });
+    }
+    if (deel === 'bedrijf' && m === 'PUT') {
+      const kvk = String(body.kvk || '').replace(/\D/g, '');
+      const btw = String(body.btw || '').replace(/[\s.]/g, '').toUpperCase();
+      if (kvk && kvk.length !== 8) return json(res, 400, { ok: false, fout: 'Een KvK-nummer heeft 8 cijfers.' });
+      if (btw && !/^NL\d{9}B\d{2}$/.test(btw)) return json(res, 400, { ok: false, fout: 'Een btw-nummer ziet eruit als NL123456789B01.' });
+      const alles = leesJson('inhoud', {}); alles.bedrijf = { kvk, btw };
+      schrijfJson('inhoud', alles);
+      log(req, 'bedrijfsgegevens aangepast');
+      return json(res, 200, { ok: true });
+    }
+    if (deel === 'gebruiker' && m === 'PUT') {
+      const a = account();
+      if (!a || !klopt(body.wachtwoord || '', a.hash)) return json(res, 400, { ok: false, fout: 'Je wachtwoord klopt niet.' });
+      const g = String(body.gebruiker || '').trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,40}$/.test(g)) return json(res, 400, { ok: false, fout: 'Kies een gebruikersnaam van 3 tot 40 tekens: letters, cijfers, punt, streepje.' });
+      schrijfJson('beheer', { ...a, gebruiker: g });
+      log(req, 'gebruikersnaam gewijzigd');
+      return json(res, 200, { ok: true });
+    }
+
     if (deel === 'wachtwoord' && m === 'POST') {
       const a = account();
       if (!a || !klopt(body.huidig, a.hash)) return json(res, 400, { ok: false, fout: 'Je huidige wachtwoord klopt niet.' });
       const nieuw = String(body.nieuw || '');
       if (nieuw.length < 10) return json(res, 400, { ok: false, fout: 'Kies een wachtwoord van minstens 10 tekens.' });
       if (nieuw === body.huidig) return json(res, 400, { ok: false, fout: 'Kies een ander wachtwoord dan het huidige.' });
-      schrijfJson('beheer', { hash: hash(nieuw), moetWijzigen: false, gewijzigd: new Date().toISOString() });
+      schrijfJson('beheer', { ...a, hash: hash(nieuw), moetWijzigen: false, gewijzigd: new Date().toISOString() });
       try { fs.unlinkSync(path.join(dataMap, 'eerste-wachtwoord.txt')); } catch {}
       /* andere sessies uitloggen, deze houden */
       for (const [k, v] of sessies) if (v !== s) sessies.delete(k);
@@ -522,7 +578,10 @@ module.exports = function maakBeheer(c) {
         log(req, 'mislukte inlogpoging');
         return json(res, 401, { ok: false, fout, ...extra });
       };
-      if (!klopt(body.wachtwoord || '', a.hash)) return mislukt('Dat wachtwoord klopt niet.');
+      /* altijd beide controleren, zodat de tijd niet verraadt welke van de twee fout was */
+      const wwOk = klopt(body.wachtwoord || '', a.hash);
+      const gebruikerOk = String(body.gebruiker || '').trim().toLowerCase() === (a.gebruiker || 'jay');
+      if (!wwOk || !gebruikerOk) return mislukt('Gebruikersnaam of wachtwoord klopt niet.');
       if (a.totp) {
         /* ook een poging zonder code telt mee, zodat dit geen onbeperkte wachtwoordtest wordt */
         if (!body.code) return mislukt('Vul de code uit je authenticator-app in.', { tweeStap: true });

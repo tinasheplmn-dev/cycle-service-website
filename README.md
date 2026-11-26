@@ -70,17 +70,18 @@ Een andere provider koppelen? Vervang dan `startBetaling` en `ververs` in `winke
 
 ## Beheer voor Jay (sinds 28 oktober 2026)
 
-Op `/beheer` logt Jay in met een wachtwoord. Werkt alleen met de Node-server (niet op GitHub Pages). Wat hij kan:
+Op `/beheer` logt Jay in met gebruikersnaam (standaard `jay`) en wachtwoord. Werkt alleen met de Node-server (niet op GitHub Pages). Wat hij kan:
 
 | Tabblad | Wat |
 |---|---|
 | Overzicht | Nieuwe bestellingen en berichten, aantal producten op voorraad, laatste wijzigingen |
 | Producten | Toevoegen, aanpassen en verwijderen. Prijs en voorraad direct in de lijst, ster = op de homepage (maximaal vier), volgorde met pijltjes. Per product: merk, naam, maat, categorie, staat, prijs, levering, hoofdfoto en tot acht extra foto's, korte zin, kenmerken, omschrijving, keuzes (maat, kleur), eigen titel en omschrijving voor Google, EAN |
 | Teksten en foto's | Opent een pagina in bewerkmodus (`/<pagina>?bewerken=1`): klik op een tekst om hem te typen (vet en cursief kan), klik op een foto om hem te vervangen en de beschrijving aan te passen. Per tekst of foto "Origineel terug". Kop en voet gelden op alle pagina's |
+| Openingstijden | Per dag open (met tijden), op afspraak of gesloten. Verandert de footer, de contactpagina, de melding "Nu open" en de openingstijden voor Google. Plus een vakantiemelding met begin- en einddatum: een balk bovenaan elke pagina, en als de winkel dicht is zegt de site "Gesloten tot en met ..." |
 | Prijzen en verzenden | De drie beurtprijzen op één plek: ze veranderen overal (alle pagina's, footer, structured data, meta-omschrijvingen). Verzenden aan of uit, gratis vanaf, kosten daaronder |
 | Vindbaar in Google | Per pagina titel en omschrijving met tekenteller en Google-voorbeeld |
 | Bestellingen, Berichten | Afhandelen met statusknoppen |
-| Instellingen | Wachtwoord wijzigen, eerdere versies terugzetten (de laatste 40 van producten en van teksten/prijzen/SEO), logboek van alles wat in het beheer is gebeurd |
+| Instellingen | KvK- en btw-nummer (komen onderaan elke pagina), gebruikersnaam en wachtwoord wijzigen, eerdere versies terugzetten (de laatste 40 van producten en van teksten/prijzen/SEO), logboek van alles wat in het beheer is gebeurd |
 
 Foto's worden in de browser verkleind naar 1600 en 800 pixels breed en als WebP opgeslagen (Safari: JPEG). Ze komen in `DATA_MAP/media/` en staan op de site met `srcset`.
 
@@ -158,7 +159,7 @@ De site heeft een Node-host nodig voor de webshop en het beheer: Railway, Render
 | `MELDING_URL` | optioneel: webhook voor een melding bij een nieuwe bestelling of een nieuw bericht |
 | `BETAALPROVIDER`, `MOLLIE_API_KEY` | online betalen, zie "De webshop" |
 
-Wachtwoord vergeten: zet `BEHEER_WACHTWOORD` op een nieuw wachtwoord plus `BEHEER_RESET=1`, herstart, log in en haal `BEHEER_RESET` weer weg.
+Wachtwoord vergeten: zet in Railway `BEHEER_RESET` op een nieuwe waarde (bijvoorbeeld de datum van vandaag). Bij de volgende start maakt de server één keer een nieuw tijdelijk wachtwoord (in de deploy-log en in `/data/eerste-wachtwoord.txt`), of gebruikt `BEHEER_WACHTWOORD` als die gezet is. Dezelfde waarde laten staan doet niets meer, dus hij hoeft niet weggehaald te worden. Tweestapsverificatie gaat bij een reset uit.
 
 Na een herstart moet Jay opnieuw inloggen (sessies staan in het geheugen). `vercel.json` en GitHub Pages tonen alleen de statische versie: zonder beheer en zonder online bestellen (de winkelwagen valt dan terug op WhatsApp).
 

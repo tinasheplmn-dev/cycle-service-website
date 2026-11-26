@@ -86,7 +86,22 @@ function catalogus() {
 }
 function inhoud() {
   const i = leesJson('inhoud', {});
-  return { teksten: i.teksten || {}, beelden: i.beelden || {}, seo: i.seo || {}, diensten: i.diensten || {}, winkel: i.winkel || {} };
+  return { teksten: i.teksten || {}, beelden: i.beelden || {}, seo: i.seo || {}, diensten: i.diensten || {}, winkel: i.winkel || {},
+    openingstijden: i.openingstijden || {}, mededeling: i.mededeling || {}, bedrijf: i.bedrijf || {} };
+}
+/* openingstijden: wat Jay instelde, aangevuld met de standaard */
+function openingstijden(i = inhoud()) {
+  const uit = {};
+  for (const d of S.DAGVOLGORDE) uit[d] = { ...S.OPENINGSTIJDEN[d], ...(i.openingstijden[d] || {}) };
+  return uit;
+}
+/* vandaag in Nederland, als JJJJ-MM-DD */
+const vandaag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+/* staat de vakantiemelding vandaag aan? */
+function mededelingActief(m) {
+  if (!m || !m.tekst) return false;
+  const d = vandaag();
+  return (!m.van || d >= m.van) && (!m.tot || d <= m.tot);
 }
 function diensten(i = inhoud()) {
   const d = {};
@@ -224,7 +239,21 @@ function zetSeo(html, titel, omschrijving) {
 function pasInhoudToe(html, pad, i, d) {
   const boom = H.lees(html);
   const vervang = [];
+  const tijden = openingstijden(i);
+  const lijsten = H.elementen(boom).filter((el) => el.tag === 'ul' && (/\bopeningstijden\b/.test(el.attrs.class || '') || 'data-tijden-tabel' in el.attrs));
+  for (const ul of lijsten) {
+    const regels = S.DAGVOLGORDE.map((d) => `<li data-dag="${d}"><span>${S.DAGNAMEN[d]}</span><span>${S.tijdenRegel(tijden[d])}</span></li>`).join('\n        ');
+    vervang.push({ start: ul.openEnd, end: ul.closeStart, tekst: '\n        ' + regels + '\n      ' });
+  }
+  const binnenLijst = (el) => lijsten.some((ul) => el.start >= ul.openEnd && el.end <= ul.closeStart);
   for (const el of H.elementen(boom)) {
+    if (binnenLijst(el)) continue;
+    if ('data-bedrijf' in el.attrs) {
+      const b = i.bedrijf || {};
+      const delen = [b.kvk && 'KvK ' + b.kvk, b.btw && 'btw ' + b.btw].filter(Boolean);
+      if (delen.length) vervang.push({ start: el.start, end: el.end, tekst: `<span data-bedrijf>${attrTekst(delen.join(' · '))}</span>` });
+      continue;
+    }
     const k = el.attrs['data-cms'];
     const bronK = el.attrs['data-cms-bron'];
     if (el.tag === 'img' && k && i.beelden[k]) {
@@ -252,6 +281,15 @@ function pasInhoudToe(html, pad, i, d) {
     if (!j.includes('OfferCatalog')) return t;
     try {
       const o = JSON.parse(j);
+      const ENG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const groepen = [];
+      for (const d of S.DAGVOLGORDE) {
+        const x = tijden[d];
+        if (x.status !== 'open') continue;
+        const g = groepen.find((y) => y.opens === x.van && y.closes === x.tot);
+        if (g) g.dayOfWeek.push(ENG[d]); else groepen.push({ '@type': 'OpeningHoursSpecification', dayOfWeek: [ENG[d]], opens: x.van, closes: x.tot });
+      }
+      o.openingHoursSpecification = groepen;
       for (const e of (o.hasOfferCatalog && o.hasOfferCatalog.itemListElement) || []) {
         const dienst = Object.values(d).find((x) => x.naam === (e.itemOffered && e.itemOffered.name));
         if (dienst) e.price = String(dienst.prijs);
@@ -264,7 +302,19 @@ function pasInhoudToe(html, pad, i, d) {
   const std = standaardSeo(pad);
   const titel = (eigen && eigen.titel) || (std && std.titel && S.vulTokens(std.titel, d));
   const omschrijving = (eigen && eigen.omschrijving) || (std && std.omschrijving && S.vulTokens(std.omschrijving, d));
-  return zetSeo(h, titel, omschrijving);
+  h = zetSeo(h, titel, omschrijving);
+  /* vakantiemelding bovenaan elke pagina, alleen binnen de ingestelde dagen */
+  const m = i.mededeling || {};
+  if (mededelingActief(m)) {
+    h = h.replace('<!-- kop:start -->', () => `<!-- kop:start -->\n<div class="mededeling" role="note"><div class="wrap"><svg class="ico" aria-hidden="true"><use href="assets/iconen.svg#i-agenda"/></svg><span>${attrTekst(m.tekst)}</span></div></div>`);
+  }
+  /* voor de melding "nu open" in js/main.js */
+  const data = { tijden: {}, gesloten: m.gesloten && mededelingActief(m) ? { tot: m.tot || '' } : null };
+  for (const d of S.DAGVOLGORDE) {
+    const x = tijden[d];
+    if (x.status === 'open') data.tijden[d] = [x.van, x.tot].map((t) => +t.slice(0, 2) * 60 + +t.slice(3, 5));
+  }
+  return h.replace('</body>', () => `<script type="application/json" id="openingstijden-data">${JSON.stringify(data)}</script>\n</body>`);
 }
 
 const PAGINAS = new Set(['index.html', 'werkplaats.html', 'planner.html', 'fietsen.html', 'over.html', 'contact.html', 'voorwaarden.html', 'privacy.html', 'afrekenen.html']);
@@ -294,7 +344,7 @@ function bronStempel(pad) {
 }
 function pagina(pad) {
   const sleutel = pad;
-  const stempel = versie + ':' + bronStempel(pad.startsWith('shop-') ? 'index.html' : pad);
+  const stempel = versie + ':' + vandaag() + ':' + bronStempel(pad.startsWith('shop-') ? 'index.html' : pad);
   const c = paginaCache.get(sleutel);
   if (c && c.stempel === stempel) return c;
   const html = maakPagina(pad);
@@ -428,7 +478,7 @@ function opruimen() {
 }
 
 /* ---------- modules ---------- */
-const ctx = { INSTELLINGEN, lees, schrijf, leesJson, schrijfJson, nieuwNummer, json, leesBody, leesJsonBody, ontsmet, meld, catalogus, inhoud, diensten, winkelInstellingen, binnenLimiet, wisLimiet, telling, ipVan, standaardSeo, dataMap, PAGINAS };
+const ctx = { INSTELLINGEN, lees, schrijf, leesJson, schrijfJson, nieuwNummer, json, leesBody, leesJsonBody, ontsmet, meld, catalogus, inhoud, diensten, openingstijden, winkelInstellingen, binnenLimiet, wisLimiet, telling, ipVan, standaardSeo, dataMap, PAGINAS };
 const winkel = require('./winkel')(ctx);
 const beheer = require('./beheer')(ctx);
 

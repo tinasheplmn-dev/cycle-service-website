@@ -998,3 +998,8 @@ body.mand-open { overflow: hidden; }
    even groot ogen als bij de andere merken */
 .merken img[alt="Orbea"] { height: 58px; }
 .merkenband.compact .merken img[alt="Orbea"] { height: 44px; }
+
+/* ---- vakantiemelding bovenaan (in te stellen in het beheer) ---- */
+.mededeling { background: var(--cta); color: var(--inkt); font-weight: 600; font-size: .95rem; position: relative; z-index: 71; }
+.mededeling .wrap { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 44px; padding-block: .5rem; text-align: center; }
+.mededeling .ico { width: 18px; height: 18px; flex: none; }

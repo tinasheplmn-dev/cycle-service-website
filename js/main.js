@@ -5,8 +5,12 @@
 (function () {
   'use strict';
 
-  /* openingstijden: [open, dicht] in minuten, per weekdag (0 = zondag) */
-  var TIJDEN = { 1: [1080, 1260], 2: [480, 1050], 3: [480, 1050], 4: [480, 1050], 5: [480, 1050], 6: [540, 780] };
+  /* openingstijden: [open, dicht] in minuten, per weekdag (0 = zondag). De server zet de tijden uit het
+     beheer in #openingstijden-data; zonder server (statische versie) gelden de tijden hieronder. */
+  var data = (function () { var el = document.getElementById('openingstijden-data'); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } })();
+  var TIJDEN = (data && data.tijden) || { 1: [1080, 1260], 2: [480, 1050], 3: [480, 1050], 4: [480, 1050], 5: [480, 1050], 6: [540, 780] };
+  var GESLOTEN = data && data.gesloten;
+  var MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   var DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
   var tijd = function (m) { return Math.floor(m / 60) + '.' + String(m % 60).padStart(2, '0'); };
 
@@ -18,6 +22,13 @@
     var dag = nu.getDay();
     var min = nu.getHours() * 60 + nu.getMinutes();
     var stip = chip.querySelector('.stip');
+    /* vakantie of sluiting, ingesteld in het beheer */
+    if (GESLOTEN) {
+      var t = GESLOTEN.tot ? GESLOTEN.tot.split('-') : null;
+      tekst.textContent = t ? 'Gesloten tot en met ' + Number(t[2]) + ' ' + MAANDEN[Number(t[1]) - 1] : 'Tijdelijk gesloten';
+      if (stip) stip.classList.add('dicht');
+      return;
+    }
     var vandaag = TIJDEN[dag];
     if (vandaag && min >= vandaag[0] && min < vandaag[1]) {
       tekst.textContent = 'Nu open, tot ' + tijd(vandaag[1]) + ' uur';

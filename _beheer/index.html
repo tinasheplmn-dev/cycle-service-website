@@ -22,7 +22,8 @@
     <img src="/assets/logo.svg" width="220" height="53" alt="Cycle Service">
     <h1>Beheer</h1>
     <p>Log in om je website en webshop aan te passen.</p>
-    <label class="veld"><span>Wachtwoord</span><input type="password" name="wachtwoord" autocomplete="current-password" required autofocus></label>
+    <label class="veld"><span>Gebruikersnaam</span><input type="text" name="gebruiker" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
+    <label class="veld"><span>Wachtwoord</span><input type="password" name="wachtwoord" autocomplete="current-password" required></label>
     <label class="veld" data-code-veld hidden><span>Code uit je authenticator-app</span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></label>
     <p class="fout" data-inlog-fout role="alert" hidden></p>
     <button class="knop vol" type="submit">Inloggen</button>
@@ -39,6 +40,7 @@
       <a href="#producten" data-naar="producten"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-fiets"/></svg>Producten</a>
       <a href="#teksten" data-naar="teksten"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-uitleg"/></svg>Teksten en foto's</a>
       <a href="#prijzen" data-naar="prijzen"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-euro"/></svg>Prijzen en verzenden</a>
+      <a href="#openingstijden" data-naar="openingstijden"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-klok"/></svg>Openingstijden</a>
       <a href="#seo" data-naar="seo"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-filter"/></svg>Vindbaar in Google</a>
       <a href="#bestellingen" data-naar="bestellingen"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-tas"/></svg>Bestellingen<b class="teller" data-teller="bestellingen" hidden></b></a>
       <a href="#berichten" data-naar="berichten"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-mail"/></svg>Berichten<b class="teller" data-teller="berichten" hidden></b></a>

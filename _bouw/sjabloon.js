@@ -13,6 +13,22 @@ const DIENSTEN = {
   ebike: { naam: 'Onderhoudsbeurt e-bike', kort: 'Onderhoudsbeurt e-bike', prijs: 85, duur: 90 },
 };
 
+/* openingstijden per weekdag (0 = zondag); Jay past ze aan in het beheer.
+   status: open (met van en tot), afspraak of gesloten */
+const OPENINGSTIJDEN = {
+  1: { status: 'open', van: '18:00', tot: '21:00' },
+  2: { status: 'open', van: '08:00', tot: '17:30' },
+  3: { status: 'open', van: '08:00', tot: '17:30' },
+  4: { status: 'open', van: '08:00', tot: '17:30' },
+  5: { status: 'open', van: '08:00', tot: '17:30' },
+  6: { status: 'open', van: '09:00', tot: '13:00' },
+  0: { status: 'gesloten' },
+};
+const DAGNAMEN = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
+const DAGVOLGORDE = [1, 2, 3, 4, 5, 6, 0];
+const tijdTekst = (t) => String(t).replace(/^0(\d)/, '$1').replace(':', '.');
+const tijdenRegel = (d) => (d && d.status === 'open' ? `${tijdTekst(d.van)}-${tijdTekst(d.tot)}` : d && d.status === 'afspraak' ? 'op afspraak' : 'gesloten');
+
 const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const getal = (n) => Number(n).toLocaleString('nl-NL', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const prijsTekst = (n) => '€ ' + getal(n);
@@ -256,4 +272,4 @@ function sitemap(paginas, cat, datum) {
 }
 const PAGINAS = [['index.html', '1.0'], ['werkplaats.html', '0.9'], ['planner.html', '0.9'], ['fietsen.html', '0.8'], ['contact.html', '0.8'], ['over.html', '0.6'], ['voorwaarden.html', '0.3'], ['privacy.html', '0.2']];
 
-module.exports = { BASIS, DIENSTEN, PAGINAS, esc, getal, prijsTekst, fotoUrl, grootUrl, productPad, vulTokens, kaart, filterBalk, catalogusScript, itemListLd, productLd, kruimelLd, pagina, productPagina, sitemap, ldScript, markeerMenu };
+module.exports = { OPENINGSTIJDEN, DAGNAMEN, DAGVOLGORDE, tijdenRegel, BASIS, DIENSTEN, PAGINAS, esc, getal, prijsTekst, fotoUrl, grootUrl, productPad, vulTokens, kaart, filterBalk, catalogusScript, itemListLd, productLd, kruimelLd, pagina, productPagina, sitemap, ldScript, markeerMenu };

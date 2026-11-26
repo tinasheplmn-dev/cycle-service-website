@@ -206,3 +206,25 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
   .optierij { grid-template-columns: 1fr; }
   .foto-vak.hoofd { width: 100%; }
 }
+
+/* ---------- overzicht: tegels ---------- */
+.tussenkop { margin: 1.6rem 0 .8rem; }
+.tegels { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); margin-bottom: 1rem; }
+.tegel { display: grid; grid-template-columns: 44px 1fr; gap: .2rem .9rem; align-items: start; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--r); padding: 1rem 1.1rem; text-decoration: none; color: inherit; box-shadow: var(--schaduw); transition: border-color .15s, transform .15s; }
+.tegel:hover { border-color: var(--tweede); transform: translateY(-2px); }
+.tegel-ico { grid-row: span 2; width: 44px; height: 44px; border-radius: 50%; background: var(--inkt); color: var(--cta); display: grid; place-items: center; }
+.tegel strong { font-size: 1.02rem; line-height: 1.3; }
+.tegel > span:last-child { color: var(--dim); font-size: .9rem; }
+
+/* ---------- openingstijden ---------- */
+.dagen { display: grid; gap: .5rem; }
+.dagrij { display: grid; grid-template-columns: 110px 170px 1fr; gap: .8rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid var(--lijn); }
+.dagrij:last-child { border: 0; }
+.dagrij .tijden { display: flex; align-items: center; gap: .6rem; }
+.dagrij input[type="time"] { width: 130px; min-height: 46px; padding: .5rem .7rem; border: 1.5px solid var(--lijn); border-radius: 8px; font-size: 16px; }
+input[type="date"] { width: 100%; min-height: 46px; padding: .5rem .7rem; border: 1.5px solid var(--lijn); border-radius: 8px; font-size: 16px; }
+@media (max-width: 640px) {
+  .dagrij { grid-template-columns: 1fr 1fr; }
+  .dagrij .tijden { grid-column: 1 / -1; }
+  .dagrij input[type="time"] { flex: 1; width: auto; }
+}

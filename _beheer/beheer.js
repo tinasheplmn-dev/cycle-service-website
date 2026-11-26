@@ -53,7 +53,7 @@
     e.preventDefault();
     var f = e.target, knop = $('button', f), fout = $('[data-inlog-fout]');
     knop.disabled = true; fout.hidden = true;
-    fetch('/api/beheer/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wachtwoord: f.wachtwoord.value, code: f.code.value }) })
+    fetch('/api/beheer/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gebruiker: f.gebruiker.value, wachtwoord: f.wachtwoord.value, code: f.code.value }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         knop.disabled = false;
@@ -102,6 +102,9 @@
   }
 
   /* ---------- overzicht ---------- */
+  function tegel(href, icoon, titel, tekst) {
+    return '<a class="tegel" href="' + href + '"><span class="tegel-ico"><svg aria-hidden="true"><use href="/assets/iconen.svg#i-' + icoon + '"/></svg></span><strong>' + titel + '</strong><span>' + tekst + '</span></a>';
+  }
   SCHERMEN.overzicht = function () {
     return api('GET', 'overzicht').then(function (j) {
       tellers();
@@ -113,12 +116,14 @@
           '<a class="paneel stat" href="#producten"><strong>' + j.producten.voorraad + '<small style="font-size:1.4rem;color:var(--dim)"> / ' + j.producten.totaal + '</small></strong><span>producten op voorraad</span></a>' +
           '<a class="paneel stat" href="#teksten"><strong>' + j.aanpassingen + '</strong><span>eigen teksten en foto\'s</span></a>' +
         '</div>' +
-        '<div class="paneel"><h2>Snel naar</h2><div class="knoppen" style="margin:0">' +
-          '<a class="knop vol" href="#producten/nieuw">+ Product toevoegen</a>' +
-          '<a class="knop" href="#teksten">Teksten en foto\'s aanpassen</a>' +
-          '<a class="knop" href="#prijzen">Prijzen van de beurten</a>' +
-          '<a class="knop" href="#seo">Vindbaar in Google</a>' +
-        '</div></div>' +
+        '<h2 class="tussenkop">Wat wil je doen?</h2><div class="tegels">' +
+          tegel('#producten', 'fiets', 'Prijs of voorraad van een product aanpassen', 'Typ de nieuwe prijs in de lijst; hij staat meteen goed in de shop.') +
+          tegel('#producten/nieuw', 'tas', 'Product toevoegen', 'Foto, naam, prijs en kenmerken. Klaar in een paar minuten.') +
+          tegel('#producten', 'prullenbak', 'Product verwijderen', 'Open het product en klik onderaan op Verwijderen.') +
+          tegel('#teksten', 'uitleg', 'Tekst of foto op de site aanpassen', 'Open een pagina, klik op de tekst of foto en typ of kies een nieuwe.') +
+          tegel('#prijzen', 'euro', 'Prijzen van de beurten', 'Eén keer aanpassen, dan klopt de prijs overal op de site.') +
+          tegel('#openingstijden', 'klok', 'Openingstijden of vakantie', 'Tijden per dag, en een melding als je dicht bent.') +
+        '</div>' +
         '<div class="paneel"><h2>Laatste wijzigingen</h2>' + (j.logboek.length ? '<ul class="logboek">' + j.logboek.map(function (l) { return '<li><span>' + esc(l.actie) + '</span><time>' + wanneer(l.t) + '</time></li>'; }).join('') + '</ul>' : '<p class="hulp">Nog niets gewijzigd.</p>') + '</div>';
     });
   };
@@ -400,6 +405,47 @@
     });
   };
 
+  /* ---------- openingstijden en vakantiemelding ---------- */
+  var DAGEN = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
+  SCHERMEN.openingstijden = function () {
+    return api('GET', 'instellingen').then(function (j) {
+      var t = j.openingstijden, m = j.mededeling;
+      var rij = function (d) {
+        var x = t[d] || { status: 'gesloten' };
+        return '<div class="dagrij" data-dag="' + d + '"><strong>' + DAGEN[d] + '</strong>' +
+          '<select name="status" aria-label="' + DAGEN[d] + '">' + [['open', 'Open'], ['afspraak', 'Op afspraak'], ['gesloten', 'Gesloten']].map(function (o) { return '<option value="' + o[0] + '"' + (x.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+          '<span class="tijden"' + (x.status === 'open' ? '' : ' hidden') + '><input type="time" name="van" value="' + esc(x.van || '09:00') + '" aria-label="' + DAGEN[d] + ' open vanaf"><span>tot</span><input type="time" name="tot" value="' + esc(x.tot || '17:30') + '" aria-label="' + DAGEN[d] + ' open tot"></span></div>';
+      };
+      inhoud.innerHTML = kop('Openingstijden', 'Wat je hier opslaat, staat meteen in de footer, op de contactpagina, in de melding "Nu open" en bij Google.') +
+        '<form class="paneel" data-tijden><h2>Per dag</h2><div class="dagen">' + [1, 2, 3, 4, 5, 6, 0].map(rij).join('') + '</div>' +
+        '<div class="knoppen"><button class="knop vol" type="submit">Openingstijden opslaan</button></div></form>' +
+        '<form class="paneel" data-mededeling><h2>Vakantie of andere melding</h2><p class="hulp">Een balk bovenaan elke pagina, bijvoorbeeld als je met vakantie bent. Hij verschijnt vanzelf op de begindatum en verdwijnt na de einddatum.</p><div class="velden">' +
+          veld('Tekst van de melding', '<input name="tekst" maxlength="200" value="' + esc(m.tekst) + '" placeholder="bijv. Van 24 december tot en met 2 januari zijn we gesloten. Fijne feestdagen!">', '', true) +
+          veld('Vanaf', '<input type="date" name="van" value="' + esc(m.van) + '">', 'Leeg = meteen') +
+          veld('Tot en met', '<input type="date" name="tot" value="' + esc(m.tot) + '">', 'Leeg = tot je hem weghaalt') +
+          '<div class="veld" style="align-content:end"><label class="schakel"><input type="checkbox" name="gesloten"' + (m.gesloten ? ' checked' : '') + '><span>De winkel is in die periode dicht</span></label><small class="hulp">Dan zegt de site "Gesloten tot en met ..." in plaats van "Nu open".</small></div>' +
+        '</div><div class="knoppen"><button class="knop vol" type="submit">Melding opslaan</button>' + (m.tekst ? '<button class="knop gevaar" type="button" data-melding-weg>Melding weghalen</button>' : '') + '</div></form>';
+      $$('.dagrij select').forEach(function (s) {
+        s.addEventListener('change', function () { s.parentNode.querySelector('.tijden').hidden = s.value !== 'open'; });
+      });
+      $('[data-tijden]').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var dagen = {};
+        $$('.dagrij').forEach(function (r) { dagen[r.dataset.dag] = { status: $('select', r).value, van: $('[name=van]', r).value, tot: $('[name=tot]', r).value }; });
+        api('PUT', 'openingstijden', { dagen: dagen }).then(function () { toast('Openingstijden opgeslagen. Ze staan nu op de site.'); }).catch(faal);
+      });
+      var mf = $('[data-mededeling]');
+      mf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        api('PUT', 'mededeling', { tekst: mf.tekst.value, van: mf.van.value, tot: mf.tot.value, gesloten: mf.gesloten.checked }).then(function () { toast(mf.tekst.value ? 'Melding opgeslagen' : 'Melding weggehaald'); route(); }).catch(faal);
+      });
+      var weg = $('[data-melding-weg]');
+      if (weg) weg.addEventListener('click', function () {
+        api('PUT', 'mededeling', { tekst: '', van: '', tot: '', gesloten: false }).then(function () { toast('Melding weggehaald'); route(); }).catch(faal);
+      });
+    });
+  };
+
   /* ---------- vindbaar in Google ---------- */
   SCHERMEN.seo = function () {
     return api('GET', 'inhoud').then(function (j) {
@@ -468,8 +514,8 @@
 
   /* ---------- instellingen ---------- */
   SCHERMEN.instellingen = function () {
-    return Promise.all([api('GET', 'overzicht'), api('GET', 'versies').catch(function () { return { items: [] }; }), api('GET', 'logboek').catch(function () { return { items: [] }; })]).then(function (r) {
-      var moet = r[0].moetWijzigen;
+    return Promise.all([api('GET', 'overzicht'), api('GET', 'versies').catch(function () { return { items: [] }; }), api('GET', 'logboek').catch(function () { return { items: [] }; }), api('GET', 'instellingen').catch(function () { return null; })]).then(function (r) {
+      var moet = r[0].moetWijzigen, inst = r[3];
       inhoud.innerHTML = kop('Instellingen') +
         (moet ? '<div class="melding">Kies eerst een eigen wachtwoord. Daarna kun je alles in het beheer gebruiken.</div>' : '') +
         '<form class="paneel" data-ww><h2>Wachtwoord wijzigen</h2><div class="velden">' +
@@ -477,6 +523,15 @@
         veld('Nieuw wachtwoord', '<input type="password" name="nieuw" autocomplete="new-password" minlength="10" required>', 'Minstens 10 tekens. Een zin van een paar woorden werkt goed.') +
         veld('Nieuw wachtwoord nog een keer', '<input type="password" name="nogmaals" autocomplete="new-password" required>') +
         '</div><div class="knoppen"><button class="knop vol" type="submit">Wachtwoord opslaan</button></div></form>' +
+        (moet || !inst ? '' :
+        '<form class="paneel" data-bedrijf><h2>Bedrijfsgegevens</h2><p class="hulp">Een webshop moet deze nummers op de site tonen. Ze komen onderaan elke pagina te staan.</p><div class="velden">' +
+          veld('KvK-nummer', '<input name="kvk" inputmode="numeric" maxlength="12" value="' + esc(inst.bedrijf.kvk) + '" placeholder="12345678">') +
+          veld('Btw-nummer', '<input name="btw" maxlength="20" value="' + esc(inst.bedrijf.btw) + '" placeholder="NL123456789B01">') +
+        '</div><div class="knoppen"><button class="knop vol" type="submit">Opslaan</button></div></form>' +
+        '<form class="paneel" data-gebruiker><h2>Gebruikersnaam</h2><div class="velden">' +
+          veld('Gebruikersnaam', '<input name="gebruiker" autocomplete="username" autocapitalize="none" value="' + esc(inst.gebruiker) + '" required>') +
+          veld('Je wachtwoord (ter controle)', '<input type="password" name="wachtwoord" autocomplete="current-password" required>') +
+        '</div><div class="knoppen"><button class="knop" type="submit">Gebruikersnaam opslaan</button></div></form>') +
         (moet ? '' :
         '<div class="paneel" data-tweestap><h2>Tweestapsverificatie</h2>' + (r[0].tweeStap
           ? '<p class="hulp">Staat aan. Bij het inloggen vraagt het beheer naast je wachtwoord om de code uit je authenticator-app.</p><form class="velden" data-2fa-uit>' + veld('Wachtwoord', '<input type="password" name="wachtwoord" autocomplete="current-password" required>') + veld('Code uit de app', '<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>') + '<div class="veld" style="align-content:end"><button class="knop gevaar" type="submit">Uitzetten</button></div></form>'
@@ -484,6 +539,16 @@
         '<div class="paneel"><h2>Eerdere versies</h2><p class="hulp">Bij elke wijziging bewaart de site de vorige versie van de producten en de teksten (de laatste 40). Iets per ongeluk aangepast of verwijderd? Zet hier een versie terug.</p>' +
           (r[1].items.length ? '<ul class="logboek">' + r[1].items.slice(0, 30).map(function (v) { return '<li><span>' + (v.soort === 'producten' ? 'Producten' : 'Teksten, foto\'s, prijzen en SEO') + ' van ' + wanneer(v.tijd) + '</span><button class="knop klein" type="button" data-versie="' + esc(v.bestand) + '">Terugzetten</button></li>'; }).join('') + '</ul>' : '<p class="hulp">Nog geen eerdere versies.</p>') + '</div>' +
         '<div class="paneel"><h2>Logboek</h2><p class="hulp">Alles wat in het beheer is gedaan, ook inlogpogingen.</p><ul class="logboek">' + r[2].items.slice(0, 60).map(function (l) { return '<li><span>' + esc(l.actie) + '</span><time>' + wanneer(l.t) + '</time></li>'; }).join('') + '</ul></div>');
+      var bf = $('[data-bedrijf]');
+      if (bf) bf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        api('PUT', 'bedrijf', { kvk: bf.kvk.value, btw: bf.btw.value }).then(function () { toast('Opgeslagen. De nummers staan onderaan de site.'); }).catch(faal);
+      });
+      var gf = $('[data-gebruiker]');
+      if (gf) gf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        api('PUT', 'gebruiker', { gebruiker: gf.gebruiker.value, wachtwoord: gf.wachtwoord.value }).then(function () { toast('Gebruikersnaam opgeslagen'); gf.wachtwoord.value = ''; }).catch(faal);
+      });
       $('[data-ww]').addEventListener('submit', function (e) {
         e.preventDefault(); var f = e.target;
         if (f.nieuw.value !== f.nogmaals.value) return toast('De twee nieuwe wachtwoorden zijn niet gelijk.', true);
