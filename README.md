@@ -13,7 +13,7 @@ Nieuwe site voor Cycle Service (Jay van der Kallen), Handelsweg 1-A, Sint-Oedenr
 - Lichtblauw `#8fd3fe` (diepere tint `#6cc2f8`) als accent: knoppen, markeringen en de verlopende rand (navy naar elektrisch blauw naar lichtblauw) op kaarten en beeldkaders. Tot 19 oktober 2026 was dit kettingbladgeel `#c6f135`; Jay vond dat te veel een AI-look hebben en vroeg om lichtblauw.
 - Lettertypen: Big Shoulders Display (koppen, gecondenseerd en atletisch) en Hanken Grotesk (body). Beide zelf gehost in `assets/fonts/`, beide nieuw in het archief.
 - Eigen iconenset in `assets/iconen.svg` (kettingblad als bullet-teken, sleutel, schijfrem, accu, agenda, enzovoort).
-- Logo (nieuw, 19 oktober 2026): een kettingblad-C met een blauwe naaf naast het woordmerk CYCLE SERVICE en de regel RACE · MTB · GRAVEL · E-BIKES. De letters zijn omgezet naar paden, dus het logo hangt niet af van een geladen lettertype. Bestanden: `assets/logo.svg` (op licht), `assets/logo-wit.svg` (op donker), `assets/favicon.svg`, `assets/apple-touch-icon.png` en `assets/favicon-192.png`. Een ander logo vervang je in die bestanden; de HTML hoeft niet mee te veranderen.
+- Logo (30 november 2026, aangeleverd door Jay): woordmerk CYCLE in donkerblauw met SERVICE gespiegeld in blauw. Bestanden: `assets/logo.webp` (op licht) en `assets/logo-wit.webp` (op donker: CYCLE wit, SERVICE lichter blauw), 958×96, gemaakt uit de aangeleverde afbeelding. Favicon en app-icoon (`assets/favicon.svg`, `assets/apple-touch-icon.png`, `assets/favicon-192.png`) zijn nog het oude kettingblad-C. Orbea in de merkenrij is het aangeleverde liggende woordmerk (`assets/img/merken/orbea.png`, zwart op transparant).
 
 ## Pagina's
 

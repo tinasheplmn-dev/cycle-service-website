@@ -193,11 +193,11 @@ p { max-width: var(--meet); }
 .kop.zweeft { border-color: var(--lijn); box-shadow: 0 8px 30px -18px rgba(11, 23, 48, .35); }
 .kop .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 78px; }
 .merk { display: inline-flex; align-items: center; min-height: 48px; }
-.merk img { height: 46px; width: auto; }
+.merk img { height: 28px; width: auto; }
 .merk .logo-donker { display: none; }
 body.menu-open .merk .logo-licht { display: none; }
 body.menu-open .merk .logo-donker { display: block; }
-@media (max-width: 520px) { .merk img { height: 38px; } }
+@media (max-width: 520px) { .merk img { height: 21px; } }
 .nav { display: flex; align-items: center; gap: 1.6rem; }
 .nav a { font-weight: 600; font-size: .98rem; color: var(--tekst); }
 .nav a.streep::after { background: var(--tweede); height: 2px; bottom: -6px; }
@@ -583,7 +583,7 @@ html.js:not(.klaar) .stappen.vijf:not(.in) .stap::before { transform: scaleX(0);
 .voet ul { display: grid; gap: .45rem; }
 .voet a:not(.knop) { display: inline-block; padding-block: 3px; }
 .voet a:not(.knop):hover { color: var(--cta); }
-.voet .merk img { height: 50px; width: auto; }
+.voet .merk img { height: 30px; width: auto; max-width: 100%; }
 .voet .over { color: var(--dim-op-donker); margin-top: 1rem; max-width: 40ch; }
 .voet .openingstijden li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed var(--lijn-op-donker); padding-bottom: .35rem; }
 .voet .openingstijden li span:last-child { font-variant-numeric: tabular-nums; }
@@ -994,10 +994,6 @@ body.mand-open { overflow: hidden; }
 .kaart-toestemming .klein { font-size: .85rem; color: var(--dim-op-donker); max-width: 34ch; }
 .kaart-toestemming a { color: #fff; text-decoration: underline; }
 
-/* Orbea staat als enige gestapeld (maantje boven het woordmerk); iets hoger zodat de letters
-   even groot ogen als bij de andere merken */
-.merken img[alt="Orbea"] { height: 58px; }
-.merkenband.compact .merken img[alt="Orbea"] { height: 44px; }
 
 /* ---- vakantiemelding bovenaan (in te stellen in het beheer) ---- */
 .mededeling { background: var(--cta); color: var(--inkt); font-weight: 600; font-size: .95rem; position: relative; z-index: 71; }
