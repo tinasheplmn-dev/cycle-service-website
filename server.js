@@ -173,10 +173,16 @@ setInterval(() => { const nu = Date.now(); for (const [k, t] of tellers) if (t.t
 const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
   "font-src 'self'", "connect-src 'self'", "frame-src 'self' https://www.google.com https://maps.google.com",
-  "form-action 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "manifest-src 'self'",
+  "form-action 'self'", "base-uri 'self'", "object-src 'none'", "manifest-src 'self'",
 ].join('; ') + (INSTELLINGEN.https ? '; upgrade-insecure-requests' : '');
+/* nevernorm.nl mag de openbare pagina's live tonen in een venster; beheer en afrekenen niet.
+   Browsers volgen frame-ancestors en negeren dan X-Frame-Options. */
+function frameMag(res) {
+  const pad = String((res.req && res.req.url) || '').split('?')[0];
+  return /^\/(?!(?:beheer|afrekenen|api)(?:\.html)?$)(?:[a-z0-9-]+(?:\.html)?)?$/.test(pad) ? "'self' https://nevernorm.nl" : "'self'";
+}
 function beveiligingsHeaders(res) {
-  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Content-Security-Policy', CSP + '; frame-ancestors ' + frameMag(res));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
