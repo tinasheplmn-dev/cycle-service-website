@@ -80,14 +80,18 @@ function nieuwNummer(soort, lijst) {
 /* de catalogus en de aanpassingen uit het beheer; de eerste keer de catalogus uit de bouwmap */
 let versie = 1;
 function catalogus() {
+  const basis = JSON.parse(fs.readFileSync(path.join(INSTELLINGEN.root, '_bouw', 'producten.json'), 'utf8'));
   const eigen = leesJson('producten', null);
-  if (eigen) return eigen;
-  return JSON.parse(fs.readFileSync(path.join(INSTELLINGEN.root, '_bouw', 'producten.json'), 'utf8'));
+  if (!eigen) return basis;
+  /* nieuwe categorieën uit de bouwmap komen er vanzelf bij, ook als Jay al een eigen catalogus heeft */
+  const ids = new Set((eigen.categorieen || []).map((c) => c.id));
+  eigen.categorieen = (eigen.categorieen || []).concat(basis.categorieen.filter((c) => !ids.has(c.id)));
+  return eigen;
 }
 function inhoud() {
   const i = leesJson('inhoud', {});
   return { teksten: i.teksten || {}, beelden: i.beelden || {}, seo: i.seo || {}, diensten: i.diensten || {}, winkel: i.winkel || {},
-    openingstijden: i.openingstijden || {}, mededeling: i.mededeling || {}, bedrijf: i.bedrijf || {} };
+    openingstijden: i.openingstijden || {}, mededeling: i.mededeling || {}, bedrijf: i.bedrijf || {}, merken: Array.isArray(i.merken) ? i.merken : null };
 }
 /* openingstijden: wat Jay instelde, aangevuld met de standaard */
 function openingstijden(i = inhoud()) {
@@ -336,7 +340,7 @@ function maakPagina(pad) {
     if (p.seoTitel || p.seoOmschrijving) i.seo[pad] = { titel: p.seoTitel, omschrijving: p.seoOmschrijving };
   } else {
     if (!PAGINAS.has(pad)) return null;
-    html = R.vulRegios(bron(pad), cat);
+    html = R.vulRegios(bron(pad), cat, i.merken);
   }
   return versieer(pasInhoudToe(html, pad, i, d));
 }

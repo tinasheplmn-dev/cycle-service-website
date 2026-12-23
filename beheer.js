@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const H = require('./_bouw/html.js');
+const S = require('./_bouw/sjabloon.js');
 
 module.exports = function maakBeheer(c) {
   const { INSTELLINGEN, json, leesJsonBody, leesBody, ontsmet, leesJson, schrijfJson, lees, schrijf, catalogus, inhoud, diensten, openingstijden, winkelInstellingen, binnenLimiet, wisLimiet, telling, ipVan, standaardSeo, dataMap, PAGINAS } = c;
@@ -188,7 +189,21 @@ module.exports = function maakBeheer(c) {
     const prijs = bedrag(v.prijs, 100000);
     if (prijs == null || prijs <= 0) return { fout: 'Vul een geldige prijs in, bijvoorbeeld 1299 of 49,95.' };
     p.prijs = prijs;
+    /* aanbieding: optioneel een lagere prijs, eventueel tot en met een datum */
+    const actie = String(v.aanbieding == null ? '' : v.aanbieding).trim();
+    if (actie) {
+      const a = bedrag(actie, 100000);
+      if (a == null || a <= 0) return { fout: 'Vul een geldige aanbiedingsprijs in, bijvoorbeeld 2999 of 39,95.' };
+      if (a >= prijs) return { fout: 'De aanbiedingsprijs moet lager zijn dan de gewone prijs.' };
+      p.aanbieding = a;
+      const tot = String(v.aanbiedingTot || '').trim();
+      if (tot && !/^\d{4}-\d{2}-\d{2}$/.test(tot)) return { fout: 'Kies een geldige einddatum voor de aanbieding.' };
+      p.aanbiedingTot = tot;
+    } else { p.aanbieding = null; p.aanbiedingTot = ''; }
     p.voorraad = !!v.voorraad;
+    /* wordt verwacht: besteld en onderweg; alleen als hij nog niet op voorraad is */
+    p.verwacht = !p.voorraad && !!v.verwacht;
+    p.verwachtTekst = p.verwacht ? tekstVeld(v.verwachtTekst, 60) : '';
     p.levering = LEVERING.includes(v.levering) ? v.levering : 'afhalen';
     p.uitgelicht = !!v.uitgelicht;
     for (const [veld, max] of [['alt', 200], ['intro', 300], ['seoTitel', 120], ['seoOmschrijving', 320]]) p[veld] = tekstVeld(v[veld], max);
@@ -201,7 +216,7 @@ module.exports = function maakBeheer(c) {
     const opties = Array.isArray(v.opties) ? v.opties : [];
     p.opties = opties.slice(0, 3).map((o) => ({ naam: tekstVeld(o && o.naam, 30), waarden: (Array.isArray(o && o.waarden) ? o.waarden : String((o && o.waarden) || '').split(',')).map((w) => tekstVeld(w, 40)).filter(Boolean).slice(0, 20) }))
       .filter((o) => o.naam && o.waarden.length);
-    for (const k of ['alt', 'intro', 'maat', 'seoTitel', 'seoOmschrijving', 'omschrijving', 'ean', 'fotoGroot']) if (!p[k]) delete p[k];
+    for (const k of ['alt', 'intro', 'maat', 'seoTitel', 'seoOmschrijving', 'omschrijving', 'ean', 'fotoGroot', 'aanbieding', 'aanbiedingTot', 'verwacht', 'verwachtTekst']) if (!p[k]) delete p[k];
     for (const k of ['fotos', 'opties', 'kenmerken']) if (!p[k].length && k !== 'kenmerken') delete p[k];
     if (!p.uitgelicht) delete p.uitgelicht;
     p.bijgewerkt = new Date().toISOString();
@@ -312,10 +327,15 @@ module.exports = function maakBeheer(c) {
         return json(res, 200, { ok: true, product: cat.producten[i] });
       }
       if (m === 'PATCH') {
-        /* snelle wijziging vanuit de lijst: prijs, voorraad of uitgelicht */
+        /* snelle wijziging vanuit de lijst: prijs, voorraad, verwacht of uitgelicht */
         const p = cat.producten[i];
-        if ('prijs' in body) { const pr = bedrag(body.prijs, 100000); if (pr == null || pr <= 0) return json(res, 400, { ok: false, fout: 'Ongeldige prijs.' }); p.prijs = pr; }
-        if ('voorraad' in body) p.voorraad = !!body.voorraad;
+        if ('prijs' in body) {
+          const pr = bedrag(body.prijs, 100000); if (pr == null || pr <= 0) return json(res, 400, { ok: false, fout: 'Ongeldige prijs.' });
+          if (p.aanbieding && p.aanbieding >= pr) return json(res, 400, { ok: false, fout: 'Deze prijs is lager dan de aanbiedingsprijs. Pas eerst de aanbieding aan of haal hem weg.' });
+          p.prijs = pr;
+        }
+        if ('voorraad' in body) { p.voorraad = !!body.voorraad; if (p.voorraad) { delete p.verwacht; delete p.verwachtTekst; } }
+        if ('verwacht' in body) { if (body.verwacht && !p.voorraad) p.verwacht = true; else { delete p.verwacht; delete p.verwachtTekst; } }
         if ('uitgelicht' in body) { if (body.uitgelicht) p.uitgelicht = true; else delete p.uitgelicht; }
         p.bijgewerkt = new Date().toISOString();
         schrijfJson('producten', cat);
@@ -517,6 +537,29 @@ module.exports = function maakBeheer(c) {
       schrijfJson('inhoud', alles);
       log(req, 'openingstijden aangepast');
       return json(res, 200, { ok: true, openingstijden: openingstijden() });
+    }
+    /* merklogo's in de merkenrij (homepage en shop) */
+    if (deel === 'merken' && m === 'GET') {
+      const eigen = inhoud().merken;
+      return json(res, 200, { ok: true, merken: eigen || S.MERKEN, standaard: !eigen });
+    }
+    if (deel === 'merken' && m === 'PUT') {
+      if (!Array.isArray(body.merken)) return json(res, 400, { ok: false, fout: 'Ongeldige lijst.' });
+      if (body.merken.length > 24) return json(res, 400, { ok: false, fout: 'Maximaal 24 merken.' });
+      const standaard = new Set(S.MERKEN.map((x) => x.logo));
+      const lijst = [];
+      for (const x of body.merken) {
+        const naam = tekstVeld(x && x.naam, 40);
+        const logo = String((x && x.logo) || '');
+        if (!naam) return json(res, 400, { ok: false, fout: 'Geef elk merk een naam.' });
+        const ok = standaard.has(logo) || bestaatMedia(logo);
+        if (!ok) return json(res, 400, { ok: false, fout: `Het logo van ${naam} ontbreekt. Kies het opnieuw.` });
+        lijst.push({ naam, logo });
+      }
+      const alles = leesJson('inhoud', {}); alles.merken = lijst;
+      schrijfJson('inhoud', alles);
+      log(req, 'merken: ' + lijst.map((x) => x.naam).join(', '));
+      return json(res, 200, { ok: true, merken: lijst });
     }
     if (deel === 'mededeling' && m === 'PUT') {
       const DATUM = /^\d{4}-\d{2}-\d{2}$/;

@@ -16,8 +16,9 @@ const heeft = (html, naam) => html.includes(`<!-- ${naam} -->`) || html.includes
 
 const uitgelicht = (cat) => cat.producten.filter((p) => p.uitgelicht).slice(0, 4);
 
-function vulRegios(html, cat) {
+function vulRegios(html, cat, merken) {
   let h = html;
+  if (heeft(h, 'merken')) h = regio(h, 'merken', S.merkenLijst(merken));
   const shop = heeft(h, 'producten');
   if (shop) h = regio(h, 'producten', cat.producten.map((p) => S.kaart(p, cat)).join('\n'));
   if (heeft(h, 'filters')) h = regio(h, 'filters', S.filterBalk(cat));

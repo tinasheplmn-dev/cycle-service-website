@@ -176,14 +176,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--t
   .prod .naam { grid-area: naam; }
   .prod .ster { grid-area: ster; }
   .prod .prijsveld { grid-area: prijs; }
-  .prod .schakel { grid-area: voorraad; }
+  .prod .schakels { grid-area: voorraad; }
   .prod .acties { grid-area: acties; justify-content: flex-end; }
 }
 @media (max-width: 640px) {
   .prod { grid-template-columns: 72px minmax(0, 1fr) auto; grid-template-areas: 'duim naam naam' 'prijs prijs voorraad' 'ster acties acties'; gap: .6rem .8rem; }
   .prod .ster { justify-self: start; }
   .prod .duim { width: 72px; }
-  .prod .schakel { justify-self: end; }
+  .prod .schakels { justify-self: end; }
 }
 
 /* ---------- mobiel ---------- */
@@ -231,3 +231,21 @@ input[type="date"] { width: 100%; min-height: 46px; padding: .5rem .7rem; border
 
 .toon { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--dim); margin-top: -.25rem; cursor: pointer; }
 .toon input { width: 1.1rem; height: 1.1rem; margin: 0; }
+
+/* producten: twee schakelaars onder elkaar, aanbieding als label */
+.prod .schakels { display: grid; gap: .35rem; }
+.prod .schakels [hidden] { display: none; }
+.tag.actie { display: inline-block; margin-top: .3rem; background: #fde8e6; color: #a3261b; border-radius: 4px; padding: .1rem .45rem; font-size: .78rem; font-weight: 700; }
+[data-verwacht-veld][hidden], [data-verwacht-schakel][hidden] { display: none; }
+
+/* merken */
+.merkenlijst { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.merkenlijst ~ .hulp { margin-top: 1rem; }
+.merkrij { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 1rem; align-items: center; border: 1px solid var(--lijn); border-radius: var(--r); padding: .6rem .8rem; background: var(--vlak); }
+.merklogo { height: 56px; border-radius: 6px; background: #eef2f7; display: grid; place-items: center; padding: .4rem .7rem; color: var(--dim); font-size: .85rem; }
+.merklogo img { max-width: 100%; max-height: 40px; object-fit: contain; filter: grayscale(1) contrast(1.4); mix-blend-mode: multiply; }
+.merkrij .acties { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .merkrij { grid-template-columns: 1fr; }
+  .merkrij .acties { justify-content: flex-start; }
+}

@@ -13,7 +13,7 @@ Nieuwe site voor Cycle Service (Jay van der Kallen), Handelsweg 1-A, Sint-Oedenr
 - Lichtblauw `#8fd3fe` (diepere tint `#6cc2f8`) als accent: knoppen, markeringen en de verlopende rand (navy naar elektrisch blauw naar lichtblauw) op kaarten en beeldkaders. Tot 19 oktober 2026 was dit kettingbladgeel `#c6f135`; Jay vond dat te veel een AI-look hebben en vroeg om lichtblauw.
 - Lettertypen: Big Shoulders Display (koppen, gecondenseerd en atletisch) en Hanken Grotesk (body). Beide zelf gehost in `assets/fonts/`, beide nieuw in het archief.
 - Eigen iconenset in `assets/iconen.svg` (kettingblad als bullet-teken, sleutel, schijfrem, accu, agenda, enzovoort).
-- Logo (30 november 2026, aangeleverd door Jay): woordmerk CYCLE in donkerblauw met SERVICE gespiegeld in blauw. Bestanden: `assets/logo.webp` (op licht) en `assets/logo-wit.webp` (op donker: CYCLE wit, SERVICE lichter blauw), 958×96, gemaakt uit de aangeleverde afbeelding. Favicon en app-icoon (`assets/favicon.svg`, `assets/apple-touch-icon.png`, `assets/favicon-192.png`) zijn nog het oude kettingblad-C. Orbea in de merkenrij is het aangeleverde liggende woordmerk (`assets/img/merken/orbea.png`, zwart op transparant).
+- Logo (30 november 2026, aangeleverd door Jay): woordmerk CYCLE in donkerblauw met SERVICE gespiegeld in blauw. Bestanden: `assets/logo.webp` (op licht) en `assets/logo-wit.webp` (op donker: CYCLE wit, SERVICE lichter blauw), 958×96, gemaakt uit de aangeleverde afbeelding. Favicon en app-icoon (`assets/favicon.svg`, `assets/apple-touch-icon.png`, `assets/favicon-192.png`) zijn nog het oude kettingblad-C. Orbea in de merkenrij is het aangeleverde liggende woordmerk (`assets/img/merken/orbea-woordmerk.png`, zwart op transparant; nieuwe bestandsnaam zodat een oude versie uit de browsercache niet blijft hangen).
 
 ## Pagina's
 
@@ -68,6 +68,12 @@ Een andere provider koppelen? Vervang dan `startBetaling` en `ververs` in `winke
 
 **Zonder server** (bijvoorbeeld op GitHub Pages) werkt de winkelwagen gewoon. Bij het afrekenen opent dan een WhatsApp-bericht aan Jay met de bestelling.
 
+## Aanbieding, wordt verwacht en categorieën (23 december 2026, op verzoek van Jay)
+
+- **Aanbiedingsprijs** per product (Producten → Bewerk), optioneel met een einddatum (tot en met). Zolang hij loopt: oude prijs doorgestreept, rood label met het kortingspercentage, en de kassa (`winkel.js`, `S.actuelePrijs`) rekent met de aanbiedingsprijs. Ook in de structured data (met `priceValidUntil`). Na de einddatum valt hij vanzelf terug op de gewone prijs (de paginacache volgt de datum).
+- **Wordt verwacht**: schakelaar bij een product dat niet op voorraad is (in de lijst en in het formulier), met optioneel wanneer ("eind januari"). Label "Wordt verwacht" op de foto, knop "Reserveer bij Jay" (WhatsApp), Google krijgt `PreOrder`. Op voorraad zetten haalt hem weer weg.
+- **Categorieën** erbij: Accessoires, Onderhoud, Helmen, Schoenen, Voeding (Onderdelen bestond al), met eigen iconen. Nieuwe categorieën uit `_bouw/producten.json` komen vanzelf bij de catalogus van Jay in DATA_MAP. Een categorie verschijnt in de filters zodra er een product in staat. Alles buiten race, gravel, MTB en e-bike telt als artikel: tot tien per bestelling en verzendbaar.
+
 ## Beheer voor Jay (sinds 28 oktober 2026)
 
 Op `/beheer` logt Jay in met gebruikersnaam (standaard `jay`) en wachtwoord. Werkt alleen met de Node-server (niet op GitHub Pages). Wat hij kan:
@@ -78,6 +84,7 @@ Op `/beheer` logt Jay in met gebruikersnaam (standaard `jay`) en wachtwoord. Wer
 | Producten | Toevoegen, aanpassen en verwijderen. Prijs en voorraad direct in de lijst, ster = op de homepage (maximaal vier), volgorde met pijltjes. Per product: merk, naam, maat, categorie, staat, prijs, levering, hoofdfoto en tot acht extra foto's, korte zin, kenmerken, omschrijving, keuzes (maat, kleur), eigen titel en omschrijving voor Google, EAN |
 | Teksten en foto's | Opent een pagina in bewerkmodus (`/<pagina>?bewerken=1`): klik op een tekst om hem te typen (vet en cursief kan), klik op een foto om hem te vervangen en de beschrijving aan te passen. Per tekst of foto "Origineel terug". Kop en voet gelden op alle pagina's |
 | Openingstijden | Per dag open (met tijden), op afspraak of gesloten. Verandert de footer, de contactpagina, de melding "Nu open" en de openingstijden voor Google. Plus een vakantiemelding met begin- en einddatum: een balk bovenaan elke pagina, en als de winkel dicht is zegt de site "Gesloten tot en met ..." |
+| Merken | De merklogo's op de homepage en in de shop (`<!-- merken -->` in index.html en fietsen.html). Toevoegen, logo vervangen (PNG/JPG/WebP, wordt WebP of PNG met doorzichtige achtergrond in DATA_MAP/media), volgorde, weghalen. Opgeslagen in `inhoud.json` → `merken`; zonder eigen lijst staat de standaard uit `S.MERKEN`. Op de site in één grijstint en even groot. |
 | Prijzen en verzenden | De drie beurtprijzen op één plek: ze veranderen overal (alle pagina's, footer, structured data, meta-omschrijvingen). Verzenden aan of uit, gratis vanaf, kosten daaronder |
 | Vindbaar in Google | Per pagina titel en omschrijving met tekenteller en Google-voorbeeld |
 | Bestellingen, Berichten | Afhandelen met statusknoppen |

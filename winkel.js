@@ -15,6 +15,7 @@
             (de publieke https-adres van de site, voor de terugkeer- en webhook-URL). */
 'use strict';
 const crypto = require('node:crypto');
+const S = require('./_bouw/sjabloon.js');
 
 module.exports = function maakWinkel(c) {
   const { INSTELLINGEN, lees, schrijf, nieuwNummer, json, ontsmet, meld, catalogus } = c;
@@ -103,9 +104,11 @@ module.exports = function maakWinkel(c) {
       const keuzes = Array.isArray(r.keuzes) ? r.keuzes.map(String) : [];
       if (keuzes.length !== opties.length || !opties.every((o, i) => o.waarden.includes(keuzes[i]))) return { fout: `Kies opnieuw een uitvoering van de ${p.merk} ${p.naam}; deze is niet (meer) leverbaar.` };
       const uitvoering = opties.length ? keuzes.map((k, i) => (opties[i].naam === 'Maat' ? 'maat ' + k : k)).join(' · ') : (p.maat || '');
-      const max = p.categorie === 'onderdelen' ? 10 : 1;
+      const max = S.isFiets(p) ? 1 : 10;
       const aantal = Math.min(max, Math.max(1, parseInt(r.aantal, 10) || 1));
-      regels.push({ id: p.id, naam: `${p.merk} ${p.naam}`, maat: uitvoering, keuzes, aantal, prijs: p.prijs, subtotaal: bedrag(p.prijs * aantal), verzendbaar: p.levering === 'verzenden' });
+      /* altijd de prijs van nu: met een lopende aanbieding de aanbiedingsprijs */
+      const prijs = S.actuelePrijs(p);
+      regels.push({ id: p.id, naam: `${p.merk} ${p.naam}`, maat: uitvoering, keuzes, aantal, prijs, ...(S.aanbiedingActief(p) ? { normaalPrijs: p.prijs } : {}), subtotaal: bedrag(prijs * aantal), verzendbaar: p.levering === 'verzenden' });
     }
     return { regels, subtotaal: bedrag(regels.reduce((s, r) => s + r.subtotaal, 0)) };
   }
@@ -203,7 +206,7 @@ module.exports = function maakWinkel(c) {
       json(res, 200, { ok: true, betaalprovider: W.betaalprovider, verzenden: { actief: !!(v.actief && (v.kosten != null || v.gratisVanaf != null)), kosten: v.kosten, gratisVanaf: v.gratisVanaf, levertijd: v.levertijd } });
       return true;
     }
-    if (pad === '/api/producten' && req.method === 'GET') { const k = catalogus(); json(res, 200, { ok: true, categorieen: k.categorieen, producten: k.producten }); return true; }
+    if (pad === '/api/producten' && req.method === 'GET') { const k = catalogus(); json(res, 200, { ok: true, categorieen: k.categorieen, producten: k.producten.map((p) => ({ ...p, prijs: S.actuelePrijs(p), normaalPrijs: p.prijs })) }); return true; }
     if (pad === '/api/bestelling' && req.method === 'POST') { await nieuweBestelling(req, res); return true; }
     if (pad === '/api/betaling/webhook' && req.method === 'POST') { await webhook(req, res); return true; }
     let m = /^\/api\/bestelling\/([A-Z0-9-]+)\/betaal$/.exec(pad);

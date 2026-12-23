@@ -37,7 +37,7 @@ Trust badges voor de dealerpagina. Alleen echte, gedownloade logo's — niets na
 ## Niet gelukt
 Geen van de vijf merken is volledig mislukt. Enige aandachtspunt: **Q'Motiv** (zie hierboven) levert alleen een logo van 191×40 px, onder de gevraagde minimale breedte van 400px — er bestaat kennelijk geen grotere/vector-versie in publieke omloop.
 
-## 6. Orbea — `orbea.png`
+## 6. Orbea — `orbea-woordmerk.png` (liggend woordmerk, aangeleverd door Jay op 30 november 2026)
 - **Bron:** door de opdrachtgever aangeleverd op 10 november 2026 (WebP, 2000 × 2000, transparant).
 - **Bewerking:** witruimte weggesneden en geschaald naar 440 × 200 px PNG met transparante achtergrond. Niets nagetekend.
 - **Formaat:** PNG, 440 × 200 (verhouding 2,2 : 1), zwart met transparantie — werkt dus ook op een donkere achtergrond via `filter: brightness(0) invert(1)`.

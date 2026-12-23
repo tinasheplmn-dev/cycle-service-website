@@ -124,6 +124,8 @@
           tegel('#teksten', 'uitleg', 'Tekst of foto op de site aanpassen', 'Open een pagina, klik op de tekst of foto en typ of kies een nieuwe.') +
           tegel('#prijzen', 'euro', 'Prijzen van de beurten', 'Eén keer aanpassen, dan klopt de prijs overal op de site.') +
           tegel('#openingstijden', 'klok', 'Openingstijden of vakantie', 'Tijden per dag, en een melding als je dicht bent.') +
+          tegel('#producten', 'euro', 'Aanbieding of Wordt verwacht', 'Open een product: zet een aanbiedingsprijs, of meld dat hij besteld is.') +
+          tegel('#merken', 'ster', 'Merklogo\'s aanpassen', 'Logo toevoegen, vervangen, verplaatsen of weghalen.') +
         '</div>' +
         '<div class="paneel"><h2>Laatste wijzigingen</h2>' + (j.logboek.length ? '<ul class="logboek">' + j.logboek.map(function (l) { return '<li><span>' + esc(l.actie) + '</span><time>' + wanneer(l.t) + '</time></li>'; }).join('') + '</ul>' : '<p class="hulp">Nog niets gewijzigd.</p>') + '</div>';
     });
@@ -179,6 +181,10 @@
 
   /* ---------- producten ---------- */
   var cat = null;
+  var MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  function vandaagIso() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date()); }
+  function datumKort(d) { var x = String(d).split('-'); return (+x[2]) + ' ' + MAANDEN[+x[1] - 1]; }
+  function aanbiedingLoopt(p) { return p.aanbieding > 0 && p.aanbieding < p.prijs && (!p.aanbiedingTot || p.aanbiedingTot >= vandaagIso()); }
   SCHERMEN.producten = function (sub) {
     return api('GET', 'producten').then(function (j) {
       cat = j;
@@ -189,7 +195,7 @@
   };
   var filter = { q: '', cat: '' };
   function productLijst() {
-    inhoud.innerHTML = kop('Producten', 'Pas prijzen en voorraad direct in de lijst aan. Met de ster zet je een fiets op de homepage (maximaal vier).', '<a class="knop vol" href="#producten/nieuw">+ Nieuw product</a>') +
+    inhoud.innerHTML = kop('Producten', 'Pas prijzen en voorraad direct in de lijst aan. Besteld maar nog niet binnen? Zet Wordt verwacht aan. Een aanbieding of verwachte datum stel je in bij Bewerk. Met de ster zet je een fiets op de homepage (maximaal vier).', '<a class="knop vol" href="#producten/nieuw">+ Nieuw product</a>') +
       '<div class="filterbalk"><input type="search" placeholder="Zoek op merk of naam" value="' + esc(filter.q) + '" data-zoek aria-label="Zoeken">' +
       '<select data-cat aria-label="Categorie"><option value="">Alle categorieën</option>' + cat.categorieen.map(function (c) { return '<option value="' + c.id + '"' + (filter.cat === c.id ? ' selected' : '') + '>' + esc(c.naam) + '</option>'; }).join('') + '</select></div>' +
       '<div class="plijst" data-plijst></div>';
@@ -206,9 +212,10 @@
       var i = cat.producten.indexOf(p);
       return '<div class="prod' + (p.voorraad ? '' : ' uit') + '" data-id="' + esc(p.id) + '">' +
         '<div class="duim">' + (p.foto ? '<img src="' + esc(fotoUrl(p.foto)) + '" alt="" loading="lazy">' : '<svg><use href="/assets/iconen.svg#i-tas"/></svg>') + '</div>' +
-        '<div class="naam"><strong>' + esc(p.merk + ' ' + p.naam) + '</strong><small>' + esc([catNaam(p.categorie), p.maat, p.staat !== 'nieuw' ? p.staat : ''].filter(Boolean).join(' · ')) + '</small></div>' +
+        '<div class="naam"><strong>' + esc(p.merk + ' ' + p.naam) + '</strong><small>' + esc([catNaam(p.categorie), p.maat, p.staat !== 'nieuw' ? p.staat : ''].filter(Boolean).join(' · ')) + '</small>' + (aanbiedingLoopt(p) ? '<span class="tag actie">Aanbieding ' + esc(euro(p.aanbieding)) + (p.aanbiedingTot ? ' t/m ' + esc(datumKort(p.aanbiedingTot)) : '') + '</span>' : '') + '</div>' +
         '<label class="prijsveld"><span>€</span><input type="text" inputmode="decimal" value="' + esc(bedragVeld(p.prijs)) + '" data-prijs aria-label="Prijs van ' + esc(p.merk + ' ' + p.naam) + '"></label>' +
-        '<label class="schakel"><input type="checkbox" data-voorraad' + (p.voorraad ? ' checked' : '') + '><span>Op voorraad</span></label>' +
+        '<div class="schakels"><label class="schakel"><input type="checkbox" data-voorraad' + (p.voorraad ? ' checked' : '') + '><span>Op voorraad</span></label>' +
+          '<label class="schakel"' + (p.voorraad ? ' hidden' : '') + '><input type="checkbox" data-verwacht' + (p.verwacht ? ' checked' : '') + '><span>Wordt verwacht</span></label></div>' +
         '<button type="button" class="ster" data-uitgelicht aria-pressed="' + !!p.uitgelicht + '" title="Op de homepage tonen" aria-label="Op de homepage tonen">★</button>' +
         '<div class="acties">' + (vol ? '<button class="pijl" type="button" data-schuif="omhoog" aria-label="Hoger in de lijst"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="pijl" type="button" data-schuif="omlaag" aria-label="Lager in de lijst"' + (i === cat.producten.length - 1 ? ' disabled' : '') + '>↓</button>' : '') +
           '<a class="knop klein" href="/shop-' + esc(p.id) + '.html" target="_blank" rel="noopener">Bekijk</a><a class="knop klein vol" href="#producten/' + esc(p.id) + '">Bewerk</a></div>' +
@@ -227,8 +234,16 @@
       }).catch(function (err) { veld.value = bedragVeld(p.prijs); faal(err); });
     }
     if (e.target.matches('[data-voorraad]')) {
-      var aan = e.target.checked;
-      api('PATCH', 'producten/' + id, { voorraad: aan }).then(function () { p.voorraad = aan; rij.classList.toggle('uit', !aan); toast(aan ? 'Op voorraad' : 'Niet op voorraad: toont "Op bestelling"'); }).catch(function (err) { e.target.checked = !aan; faal(err); });
+      var aan = e.target.checked, vw = $('[data-verwacht]', rij);
+      api('PATCH', 'producten/' + id, { voorraad: aan }).then(function () {
+        p.voorraad = aan; if (aan) { p.verwacht = false; vw.checked = false; }
+        rij.classList.toggle('uit', !aan); vw.closest('label').hidden = aan;
+        toast(aan ? 'Op voorraad' : 'Niet op voorraad: toont "Op bestelling". Besteld? Zet dan Wordt verwacht aan.');
+      }).catch(function (err) { e.target.checked = !aan; faal(err); });
+    }
+    if (e.target.matches('[data-verwacht]')) {
+      var ja = e.target.checked;
+      api('PATCH', 'producten/' + id, { verwacht: ja }).then(function () { p.verwacht = ja; toast(ja ? 'Staat nu als "Wordt verwacht" in de shop' : 'Toont weer "Op bestelling"'); }).catch(function (err) { e.target.checked = !ja; faal(err); });
     }
   });
   inhoud.addEventListener('click', function (e) {
@@ -263,8 +278,13 @@
         veld('Categorie', '<select name="categorie">' + cat.categorieen.map(function (c) { return '<option value="' + c.id + '"' + (c.id === p.categorie ? ' selected' : '') + '>' + esc(c.naam) + '</option>'; }).join('') + '</select>') +
         veld('Staat', '<select name="staat">' + [['nieuw', 'Nieuw'], ['occasion', 'Occasion'], ['demo', 'Demo']].map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === p.staat ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select>') +
         veld('Prijs (inclusief btw)', '<div class="prijsveld"><span>€</span><input name="prijs" inputmode="decimal" required value="' + esc(bedragVeld(p.prijs)) + '" placeholder="1299"></div>') +
+        veld('Aanbiedingsprijs (leeg = geen aanbieding)', '<div class="prijsveld"><span>€</span><input name="aanbieding" inputmode="decimal" value="' + esc(p.aanbieding ? bedragVeld(p.aanbieding) : '') + '" placeholder="bijv. 179"></div>', 'In de shop staat de gewone prijs dan doorgestreept, met deze prijs ernaast.') +
+        veld('Aanbieding loopt tot en met (optioneel)', '<input type="date" name="aanbiedingTot" value="' + esc(p.aanbiedingTot || '') + '">', 'Leeg = tot je de aanbiedingsprijs weghaalt.') +
         veld('Levering', '<select name="levering"><option value="afhalen"' + (p.levering !== 'verzenden' ? ' selected' : '') + '>Alleen afhalen in de winkel</option><option value="verzenden"' + (p.levering === 'verzenden' ? ' selected' : '') + '>Afhalen of verzenden</option></select>', 'Fietsen haal je rijklaar op; onderdelen kun je ook verzenden.') +
-        '<div class="veld" style="align-content:end;gap:.8rem"><label class="schakel"><input type="checkbox" name="voorraad"' + (p.voorraad ? ' checked' : '') + '><span>Op voorraad</span></label><label class="schakel"><input type="checkbox" name="uitgelicht"' + (p.uitgelicht ? ' checked' : '') + '><span>Op de homepage</span></label></div>' +
+        '<div class="veld" style="align-content:end;gap:.8rem"><label class="schakel"><input type="checkbox" name="voorraad"' + (p.voorraad ? ' checked' : '') + '><span>Op voorraad</span></label>' +
+          '<label class="schakel" data-verwacht-schakel' + (p.voorraad ? ' hidden' : '') + '><input type="checkbox" name="verwacht"' + (p.verwacht ? ' checked' : '') + '><span>Wordt verwacht</span></label>' +
+          '<label class="schakel"><input type="checkbox" name="uitgelicht"' + (p.uitgelicht ? ' checked' : '') + '><span>Op de homepage</span></label></div>' +
+        '<div data-verwacht-veld' + (!p.voorraad && p.verwacht ? '' : ' hidden') + '>' + veld('Wanneer komt hij binnen? (optioneel)', '<input name="verwachtTekst" maxlength="60" value="' + esc(p.verwachtTekst || '') + '" placeholder="bijv. eind januari of in week 3">', 'Staat in de shop als: Wordt verwacht eind januari.') + '</div>' +
       '</div></div>' +
       '<div class="paneel"><h2>Foto\'s</h2><p class="hulp">De eerste foto staat op de kaart in de shop. Foto\'s worden automatisch verkleind en licht gemaakt, je kunt ze zo van je telefoon kiezen.</p>' +
         '<div class="fotos" data-fotos></div>' +
@@ -304,6 +324,14 @@
       tekenTeller(form.seoTitel, 30, 60); tekenTeller(form.seoOmschrijving, 70, 155);
     }
     tekenFotos(); tekenOpties(); tekenGoogle();
+    /* Op voorraad en Wordt verwacht sluiten elkaar uit */
+    function tekenVerwacht() {
+      $('[data-verwacht-schakel]').hidden = form.voorraad.checked;
+      if (form.voorraad.checked) form.verwacht.checked = false;
+      $('[data-verwacht-veld]').hidden = !form.verwacht.checked;
+    }
+    form.voorraad.addEventListener('change', tekenVerwacht);
+    form.verwacht.addEventListener('change', tekenVerwacht);
     form.addEventListener('input', function (e) {
       if (e.target.dataset.onaam) staat.opties[e.target.dataset.onaam].naam = e.target.value;
       if (e.target.dataset.owaarden) staat.opties[e.target.dataset.owaarden].waarden = e.target.value;
@@ -343,7 +371,8 @@
       e.preventDefault();
       var data = {
         merk: form.merk.value, naam: form.naam.value, maat: form.maat.value, categorie: form.categorie.value, staat: form.staat.value,
-        prijs: form.prijs.value, levering: form.levering.value, voorraad: form.voorraad.checked, uitgelicht: form.uitgelicht.checked,
+        prijs: form.prijs.value, aanbieding: form.aanbieding.value, aanbiedingTot: form.aanbieding.value ? form.aanbiedingTot.value : '',
+        levering: form.levering.value, voorraad: form.voorraad.checked, verwacht: form.verwacht.checked, verwachtTekst: form.verwachtTekst.value, uitgelicht: form.uitgelicht.checked,
         alt: form.alt.value, intro: form.intro.value, kenmerken: form.kenmerken.value.split('\n'), omschrijving: form.omschrijving.value,
         seoTitel: form.seoTitel.value, seoOmschrijving: form.seoOmschrijving.value, ean: form.ean.value,
         foto: staat.foto, fotoGroot: staat.fotoGroot, fotos: staat.fotos,
@@ -443,6 +472,66 @@
       var weg = $('[data-melding-weg]');
       if (weg) weg.addEventListener('click', function () {
         api('PUT', 'mededeling', { tekst: '', van: '', tot: '', gesloten: false }).then(function () { toast('Melding weggehaald'); route(); }).catch(faal);
+      });
+    });
+  };
+
+  /* ---------- merken (logo's onder de shop en op de homepage) ---------- */
+  /* een logo houdt zijn doorzichtige achtergrond: WebP, anders PNG (nooit JPEG) */
+  function uploadLogo(bestand) {
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(bestand.type) && !/\.(heic|heif)$/i.test(bestand.name)) return Promise.reject(new Error('Kies een logo als PNG, JPG of WebP. Een PNG met doorzichtige achtergrond werkt het mooist.'));
+    return laadBeeld(bestand).then(function (beeld) {
+      var c = schaal(beeld, 600);
+      return new Promise(function (ok) {
+        c.toBlob(function (b) { if (b && b.type === 'image/webp') return ok(b); c.toBlob(ok, 'image/png'); }, 'image/webp', 0.9);
+      });
+    }).then(function (blob) { return api('POST', 'media?maat=800', undefined, blob); }).then(function (j) { return j.pad; });
+  }
+  SCHERMEN.merken = function () {
+    return api('GET', 'merken').then(function (j) {
+      var merken = j.merken.map(function (m) { return { naam: m.naam, logo: m.logo }; });
+      inhoud.innerHTML = kop('Merken', 'De logo\'s op de homepage en in de shop. Voeg een merk toe, vervang een logo, zet ze in de volgorde die jij wilt of haal er een weg. Klik daarna op Opslaan.') +
+        '<div class="paneel"><div class="merkenlijst" data-merken></div>' +
+        '<div class="knoppen"><button type="button" class="knop" data-merk-erbij>+ Merk toevoegen</button><button type="button" class="knop vol" data-merken-opslaan>Opslaan</button></div>' +
+        '<p class="hulp">Tip: een PNG met een doorzichtige achtergrond ziet er het mooist uit. Op de site staan alle logo\'s in dezelfde grijstint en even groot, zodat de rij rustig blijft.</p></div>';
+      var lijst = $('[data-merken]');
+      function src(l) { return l.indexOf('/') === 0 ? l : '/' + l; }
+      function teken() {
+        lijst.innerHTML = merken.map(function (m, i) {
+          return '<div class="merkrij" data-i="' + i + '">' +
+            '<div class="merklogo">' + (m.logo ? '<img src="' + esc(src(m.logo)) + '" alt="">' : '<span>Nog geen logo</span>') + '</div>' +
+            '<input value="' + esc(m.naam) + '" maxlength="40" placeholder="Naam van het merk" aria-label="Naam van het merk" data-merknaam>' +
+            '<div class="acties"><button type="button" class="knop klein" data-merk-logo>' + (m.logo ? 'Ander logo' : 'Logo kiezen') + '</button>' +
+            '<button class="pijl" type="button" data-merk-schuif="-1" aria-label="Eerder in de rij"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+            '<button class="pijl" type="button" data-merk-schuif="1" aria-label="Later in de rij"' + (i === merken.length - 1 ? ' disabled' : '') + '>↓</button>' +
+            '<button type="button" class="knop klein gevaar" data-merk-weg>Weg</button></div></div>';
+        }).join('') || '<p class="leeg">Nog geen merken. Klik op + Merk toevoegen.</p>';
+      }
+      teken();
+      lijst.addEventListener('input', function (e) { var r = e.target.closest('.merkrij'); if (r && e.target.matches('[data-merknaam]')) merken[+r.dataset.i].naam = e.target.value; });
+      lijst.addEventListener('click', function (e) {
+        var r = e.target.closest('.merkrij'); if (!r) return;
+        var i = +r.dataset.i;
+        if (e.target.closest('[data-merk-weg]')) { if (confirm('Logo van ' + (merken[i].naam || 'dit merk') + ' weghalen?')) { merken.splice(i, 1); teken(); } return; }
+        var sch = e.target.closest('[data-merk-schuif]');
+        if (sch) { var j = i + (+sch.dataset.merkSchuif); var x = merken[i]; merken[i] = merken[j]; merken[j] = x; teken(); return; }
+        var knop = e.target.closest('[data-merk-logo]');
+        if (knop) kiesBestand(false).then(function (b) {
+          if (!b.length) return;
+          knop.disabled = true; knop.textContent = 'Bezig...';
+          uploadLogo(b[0]).then(function (pad) { merken[i].logo = pad; teken(); toast('Logo klaar. Klik op Opslaan om het op de site te zetten.'); }).catch(function (err) { teken(); faal(err); });
+        });
+      });
+      $('[data-merk-erbij]').addEventListener('click', function () {
+        if (merken.length >= 24) return toast('Maximaal 24 merken.', true);
+        merken.push({ naam: '', logo: '' }); teken();
+        var velden = lijst.querySelectorAll('[data-merknaam]'); velden[velden.length - 1].focus();
+      });
+      $('[data-merken-opslaan]').addEventListener('click', function (e) {
+        var leeg = merken.filter(function (m) { return !m.naam.trim() || !m.logo; });
+        if (leeg.length) return toast('Geef elk merk een naam en een logo, of haal het weg.', true);
+        e.target.disabled = true;
+        api('PUT', 'merken', { merken: merken }).then(function () { e.target.disabled = false; toast('Merken opgeslagen. Ze staan nu op de site.'); }).catch(function (err) { e.target.disabled = false; faal(err); });
       });
     });
   };

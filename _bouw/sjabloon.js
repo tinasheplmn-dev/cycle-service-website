@@ -43,6 +43,50 @@ const wa = (t) => `https://wa.me/${WA}?text=` + encodeURIComponent(t);
 const kort = (t, max) => (t.length <= max ? t : t.slice(0, max - 1).replace(/[\s,.;:]+\S*$/, '') + '…');
 const vulTokens = (s, diensten = DIENSTEN) => String(s || '').replace(/\{prijs:([a-z]+)\}/g, (m, k) => (diensten[k] ? getal(diensten[k].prijs) : m));
 
+/* fietsen haal je rijklaar op (één per bestelling); al het andere is een artikel */
+const FIETSCATEGORIEEN = ['race', 'gravel', 'mtb', 'ebike'];
+const isFiets = (p) => FIETSCATEGORIEEN.includes(p.categorie);
+/* vandaag in Nederland, als JJJJ-MM-DD */
+const vandaag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+/* aanbieding: een lagere prijs, eventueel tot en met een datum */
+function aanbiedingActief(p, dag = vandaag()) {
+  const a = Number(p.aanbieding);
+  return Number.isFinite(a) && a > 0 && a < Number(p.prijs) && (!p.aanbiedingTot || p.aanbiedingTot >= dag);
+}
+const actuelePrijs = (p) => (aanbiedingActief(p) ? Number(p.aanbieding) : Number(p.prijs));
+const DATUM_MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const datumTekst = (d) => { const [, m, dg] = String(d).split('-').map(Number); return `${dg} ${DATUM_MAAND[m - 1]}`; };
+/* het label linksboven op de foto */
+function fotoLabel(p) {
+  if (!p.voorraad) return `<span class="staat-label${p.verwacht ? ' verwacht' : ''}">${p.verwacht ? 'Wordt verwacht' : 'Op bestelling'}</span>`;
+  return STAAT[p.staat] ? `<span class="staat-label">${STAAT[p.staat]}</span>` : '';
+}
+function aanbiedingLabel(p) {
+  if (!aanbiedingActief(p)) return '';
+  const pct = Math.round((1 - Number(p.aanbieding) / Number(p.prijs)) * 100);
+  return `<span class="actie-label">${pct >= 5 ? '-' + pct + '%' : 'Aanbieding'}</span>`;
+}
+/* prijs met de oude prijs doorgestreept als er een aanbieding loopt */
+function prijsHtml(p) {
+  if (!aanbiedingActief(p)) return prijsTekst(p.prijs);
+  return `<s class="was" aria-label="Was ${prijsTekst(p.prijs)}">${prijsTekst(p.prijs)}</s> <span class="nu">${prijsTekst(p.aanbieding)}</span>`;
+}
+function voorraadTekst(p) {
+  if (p.voorraad) return 'Op voorraad in Sint-Oedenrode';
+  if (p.verwacht) return `Wordt verwacht${p.verwachtTekst ? ' ' + p.verwachtTekst : ''}. Reserveren? Vraag het Jay`;
+  return 'Op bestelling, vraag Jay naar de levertijd';
+}
+/* merklogo's onder de shop en op de homepage; in het beheer aan te passen */
+const MERKEN = [
+  { naam: 'Mondraker', logo: 'assets/img/merken/mondraker.svg' },
+  { naam: 'Orbea', logo: 'assets/img/merken/orbea-woordmerk.png' },
+  { naam: 'Berria', logo: 'assets/img/merken/berria.svg' },
+  { naam: 'Superior', logo: 'assets/img/merken/superior.svg' },
+  { naam: "Q'Motiv", logo: 'assets/img/merken/qmotiv.png' },
+  { naam: 'Gemini', logo: 'assets/img/merken/gemini.png' },
+];
+const merkenLijst = (merken) => (Array.isArray(merken) && merken.length ? merken : MERKEN)
+  .map((m) => `<li><img src="${esc(m.logo)}" alt="${esc(m.naam)}" width="140" height="42" loading="lazy" decoding="async"></li>`).join('\n');
 function categorie(cat, id) { return (cat.categorieen.find((c) => c.id === id)) || { id, naam: id, icoon: 'fiets' }; }
 
 /* ---------- fietskaart (shop, homepage, gerelateerd) ---------- */
@@ -52,8 +96,8 @@ function kaart(p, cat) {
   const beeld = p.foto
     ? `<a href="${link}" tabindex="-1" aria-hidden="true"><img src="${esc(fotoUrl(p.foto))}" width="800" height="600" alt="${esc(p.alt || p.merk + ' ' + p.naam)}" loading="lazy" decoding="async"></a>`
     : `<span class="foto-volgt" title="Foto volgt">${ico('tas')}<span>Foto volgt</span></span>`;
-  const label = !p.voorraad ? '<span class="staat-label">Op bestelling</span>' : STAAT[p.staat] ? `<span class="staat-label">${STAAT[p.staat]}</span>` : '';
-  return `      <article class="fiets rand" id="p-${esc(p.id)}" data-categorie="${esc(p.categorie)}" data-merk="${esc(p.merk)}" data-staat="${esc(p.staat)}" data-prijs="${Number(p.prijs)}" data-voorraad="${p.voorraad ? 1 : 0}">
+  const label = fotoLabel(p) + aanbiedingLabel(p);
+  return `      <article class="fiets rand" id="p-${esc(p.id)}" data-categorie="${esc(p.categorie)}" data-merk="${esc(p.merk)}" data-staat="${esc(p.staat)}" data-prijs="${actuelePrijs(p)}" data-voorraad="${p.voorraad ? 1 : 0}"${aanbiedingActief(p) ? ' data-aanbieding="1"' : ''}>
         <div class="beeld">${beeld}${label}</div>
         <div class="inhoud">
           <span class="merknaam">${esc(p.merk)}</span>
@@ -63,7 +107,7 @@ function kaart(p, cat) {
 ${opties(p)}
         </div>
         <div class="kaartvoet">
-          <div class="voetrij"><span class="type">${ico(c.icoon)} ${esc(c.naam)}${p.maat ? ' · ' + esc(p.maat) : ''}${p.levering === 'verzenden' && p.voorraad ? ' · gratis verzonden' : ''}</span><span class="prijs">${prijsTekst(p.prijs)}</span></div>
+          <div class="voetrij"><span class="type">${ico(c.icoon)} ${esc(c.naam)}${p.maat ? ' · ' + esc(p.maat) : ''}${p.levering === 'verzenden' && p.voorraad ? ' · gratis verzonden' : ''}</span><span class="prijs">${prijsHtml(p)}</span></div>
           ${actie(p)}
         </div>
       </article>`;
@@ -79,7 +123,9 @@ function actie(p, groot) {
   const k = groot ? '' : ' knop-klein';
   return p.voorraad
     ? `<a class="knop knop-vol${k}" href="${wa(`Hoi Jay, ik wil graag de ${p.merk} ${p.naam}${p.maat ? ' (' + p.maat + ')' : ''} bestellen.`)}" target="_blank" rel="noopener" data-in-mand="${esc(p.id)}">${ico('tas')}<span data-label>In winkelwagen</span></a>`
-    : `<a class="knop knop-lijn${k}" href="${wa(`Hoi Jay, wat is de levertijd van de ${p.merk} ${p.naam}?`)}" target="_blank" rel="noopener">${ico('whatsapp')}<span>Vraag naar levertijd</span></a>`;
+    : p.verwacht
+      ? `<a class="knop knop-lijn${k}" href="${wa(`Hoi Jay, ik wil graag de ${p.merk} ${p.naam}${p.maat ? ' (' + p.maat + ')' : ''} reserveren. Wanneer komt hij binnen?`)}" target="_blank" rel="noopener">${ico('whatsapp')}<span>Reserveer bij Jay</span></a>`
+      : `<a class="knop knop-lijn${k}" href="${wa(`Hoi Jay, wat is de levertijd van de ${p.merk} ${p.naam}?`)}" target="_blank" rel="noopener">${ico('whatsapp')}<span>Vraag naar levertijd</span></a>`;
 }
 
 function filterBalk(cat) {
@@ -100,7 +146,7 @@ function filterBalk(cat) {
 }
 const ldScript = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 function catalogusScript(cat) {
-  const lijst = cat.producten.map(({ id, merk, naam, maat, prijs, voorraad, foto, categorie: c, levering, opties: o }) => ({ id, merk, naam, maat, prijs, voorraad, foto: fotoUrl(foto), categorie: c, levering, opties: o }));
+  const lijst = cat.producten.map((p) => ({ id: p.id, merk: p.merk, naam: p.naam, maat: p.maat, prijs: actuelePrijs(p), voorraad: p.voorraad, foto: fotoUrl(p.foto), categorie: p.categorie, fiets: isFiets(p), levering: p.levering, opties: p.opties }));
   return `<script type="application/json" id="catalogus">${JSON.stringify({ producten: lijst }).replace(/</g, '\\u003c')}</script>`;
 }
 function itemListLd(cat) {
@@ -113,13 +159,14 @@ function productLd(p, cat, winkel) {
   const v = (winkel && winkel.verzenden) || { gratisVanaf: 100 };
   const verzendbaar = p.levering === 'verzenden';
   const aanbod = {
-    '@type': 'Offer', url: BASIS + productPad(p), priceCurrency: 'EUR', price: Number(p.prijs).toFixed(2),
-    availability: p.voorraad ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
+    '@type': 'Offer', url: BASIS + productPad(p), priceCurrency: 'EUR', price: actuelePrijs(p).toFixed(2),
+    availability: p.voorraad ? 'https://schema.org/InStock' : p.verwacht ? 'https://schema.org/PreOrder' : 'https://schema.org/BackOrder',
     itemCondition: p.staat === 'nieuw' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition',
     seller: { '@type': 'Organization', name: 'Cycle Service' },
     hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'NL', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 14, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/ReturnShippingFees' },
   };
-  if (verzendbaar && v.gratisVanaf != null && p.prijs >= v.gratisVanaf) {
+  if (aanbiedingActief(p) && p.aanbiedingTot) aanbod.priceValidUntil = p.aanbiedingTot;
+  if (verzendbaar && v.gratisVanaf != null && actuelePrijs(p) >= v.gratisVanaf) {
     aanbod.shippingDetails = { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: 0, currency: 'EUR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'NL' }, deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 4, unitCode: 'DAY' } } };
   } else if (!verzendbaar) {
     aanbod.availableDeliveryMethod = 'http://purl.org/goodrelations/v1#DeliveryModePickUp';
@@ -197,7 +244,7 @@ function productPagina(p, cat, delen) {
   const c = categorie(cat, p.categorie);
   const naam = `${p.merk} ${p.naam}`;
   const titel = p.seoTitel || kort(`${naam}${p.maat ? ' ' + p.maat : ''}`, 44) + ' | Cycle Service';
-  const omschrijving = p.seoOmschrijving || kort(`${naam}${p.maat ? ', ' + p.maat : ''} voor ${prijsTekst(p.prijs)}. ${p.intro || ''} ${p.voorraad ? 'Op voorraad' : 'Op bestelling'} in Sint-Oedenrode${p.levering === 'verzenden' ? ', gratis verzonden' : ', rijklaar afgesteld'}.`.replace(/\s+/g, ' ').trim(), 155);
+  const omschrijving = p.seoOmschrijving || kort(`${naam}${p.maat ? ', ' + p.maat : ''} voor ${prijsTekst(actuelePrijs(p))}${aanbiedingActief(p) ? ' (aanbieding)' : ''}. ${p.intro || ''} ${p.voorraad ? 'Op voorraad' : p.verwacht ? 'Wordt verwacht' : 'Op bestelling'} in Sint-Oedenrode${p.levering === 'verzenden' ? ', gratis verzonden' : ', rijklaar afgesteld'}.`.replace(/\s+/g, ' ').trim(), 155);
   const fotos = [{ klein: p.foto, groot: p.fotoGroot || p.foto, alt: p.alt || naam }, ...(p.fotos || []).map((f, i) => ({ klein: f, groot: f, alt: `${naam}, foto ${i + 2}` }))].filter((f) => f.klein);
   const hoofd = fotos[0];
   const galerij = fotos.length > 1 ? `<div class="pf-duimen" role="list">${fotos.map((f, i) => `<button type="button" role="listitem" class="pf-duim${i ? '' : ' actief'}" data-foto="${esc(fotoUrl(f.groot))}" data-alt="${esc(f.alt)}" aria-label="Toon foto ${i + 1}"><img src="${esc(fotoUrl(f.klein))}" alt="" width="120" height="90" loading="lazy" decoding="async"></button>`).join('')}</div>` : '';
@@ -205,7 +252,7 @@ function productPagina(p, cat, delen) {
   const extra = gerelateerd.length < 3 ? cat.producten.filter((x) => x.id !== p.id && x.categorie !== p.categorie && x.voorraad).slice(0, 3 - gerelateerd.length) : [];
   const omschrijvingHtml = String(p.omschrijving || '').split(/\n\s*\n/).map((a) => a.trim()).filter(Boolean).map((a) => `<p>${esc(a).replace(/\n/g, '<br>')}</p>`).join('\n');
   const usp = [
-    p.categorie === 'onderdelen' ? ['truck', p.levering === 'verzenden' ? 'Gratis verzonden binnen Nederland, 1 tot 4 werkdagen' : 'Af te halen in de winkel'] : ['sleutel', 'Rijklaar afgesteld door Jay, op te halen in de winkel'],
+    !isFiets(p) ? ['truck', p.levering === 'verzenden' ? 'Gratis verzonden binnen Nederland, 1 tot 4 werkdagen' : 'Af te halen in de winkel'] : ['sleutel', 'Rijklaar afgesteld door Jay, op te halen in de winkel'],
     ['schild', p.staat === 'nieuw' ? '14 dagen bedenktijd en wettelijke garantie' : '14 dagen bedenktijd, minimaal een jaar wettelijke garantie'],
     ['uitleg', 'Eerst advies of een maatcheck? Bel of app Jay'],
   ];
@@ -218,15 +265,15 @@ function productPagina(p, cat, delen) {
 <section class="sectie product" aria-label="${esc(naam)}">
   <div class="wrap product-raster" data-product="${esc(p.id)}">
     <div class="pf">
-      <div class="pf-hoofd rand">${hoofd ? `<img data-pf-hoofd src="${esc(fotoUrl(hoofd.groot))}" width="1200" height="900" alt="${esc(hoofd.alt)}" fetchpriority="high" decoding="async">` : `<span class="foto-volgt">${ico('tas')}<span>Foto volgt</span></span>`}${!p.voorraad ? '<span class="staat-label">Op bestelling</span>' : STAAT[p.staat] ? `<span class="staat-label">${STAAT[p.staat]}</span>` : ''}</div>
+      <div class="pf-hoofd rand">${hoofd ? `<img data-pf-hoofd src="${esc(fotoUrl(hoofd.groot))}" width="1200" height="900" alt="${esc(hoofd.alt)}" fetchpriority="high" decoding="async">` : `<span class="foto-volgt">${ico('tas')}<span>Foto volgt</span></span>`}${fotoLabel(p)}${aanbiedingLabel(p)}</div>
       ${galerij}
     </div>
     <div class="pi">
       <span class="merknaam">${esc(p.merk)}</span>
       <h1>${esc(p.naam)}</h1>
       <p class="pi-sub">${ico(c.icoon)} ${esc(c.naam)}${p.maat ? ' · ' + esc(p.maat) : ''}${STAAT[p.staat] ? ' · ' + STAAT[p.staat] : ''}</p>
-      <p class="pi-prijs"><strong>${prijsTekst(p.prijs)}</strong><span>inclusief btw</span></p>
-      <p class="pi-voorraad ${p.voorraad ? 'ja' : 'nee'}"><span class="stip" aria-hidden="true"></span>${p.voorraad ? 'Op voorraad in Sint-Oedenrode' : 'Op bestelling, vraag Jay naar de levertijd'}</p>
+      <p class="pi-prijs${aanbiedingActief(p) ? ' met-aanbieding' : ''}"><strong>${prijsHtml(p)}</strong><span>inclusief btw${aanbiedingActief(p) && p.aanbiedingTot ? ` · aanbieding t/m ${datumTekst(p.aanbiedingTot)}` : ''}</span></p>
+      <p class="pi-voorraad ${p.voorraad ? 'ja' : p.verwacht ? 'verwacht' : 'nee'}"><span class="stip" aria-hidden="true"></span>${esc(voorraadTekst(p))}</p>
       <p class="pi-intro">${esc(p.intro)}</p>
 ${opties(p)}
       <div class="pi-knoppen">${actie(p, true)}<a class="knop knop-lijn" href="${wa(`Hoi Jay, ik heb een vraag over de ${naam}${p.maat ? ' (' + p.maat + ')' : ''}.`)}" target="_blank" rel="noopener">${ico('whatsapp')}<span>Stel een vraag</span></a></div>
@@ -236,7 +283,7 @@ ${opties(p)}
   </div>
 </section>
 ${omschrijvingHtml ? `
-<section class="sectie licht2" aria-label="Over deze ${p.categorie === 'onderdelen' ? 'onderdeel' : 'fiets'}">
+<section class="sectie licht2" aria-label="Over ${isFiets(p) ? 'deze fiets' : 'dit product'}">
   <div class="wrap smal product-tekst">
     <h2>Over de ${esc(naam)}</h2>
     ${omschrijvingHtml}
@@ -252,7 +299,7 @@ ${gerelateerd.concat(extra).map((x) => kaart(x, cat)).join('\n')}
   </div>
 </section>` : ''}
 ${catalogusScript({ producten: [p, ...gerelateerd, ...extra] })}`;
-  const ogExtra = `  <meta property="product:price:amount" content="${Number(p.prijs).toFixed(2)}">\n  <meta property="product:price:currency" content="EUR">\n  <meta property="product:availability" content="${p.voorraad ? 'in stock' : 'available for order'}">\n  <meta property="product:condition" content="${p.staat === 'nieuw' ? 'new' : 'used'}">\n`;
+  const ogExtra = `  <meta property="product:price:amount" content="${actuelePrijs(p).toFixed(2)}">\n  <meta property="product:price:currency" content="EUR">\n  <meta property="product:availability" content="${p.voorraad ? 'in stock' : p.verwacht ? 'preorder' : 'available for order'}">\n  <meta property="product:condition" content="${p.staat === 'nieuw' ? 'new' : 'used'}">\n`;
   return {
     pad: productPad(p),
     html: pagina({
@@ -272,4 +319,4 @@ function sitemap(paginas, cat, datum) {
 }
 const PAGINAS = [['index.html', '1.0'], ['werkplaats.html', '0.9'], ['planner.html', '0.9'], ['fietsen.html', '0.8'], ['contact.html', '0.8'], ['over.html', '0.6'], ['voorwaarden.html', '0.3'], ['privacy.html', '0.2']];
 
-module.exports = { OPENINGSTIJDEN, DAGNAMEN, DAGVOLGORDE, tijdenRegel, BASIS, DIENSTEN, PAGINAS, esc, getal, prijsTekst, fotoUrl, grootUrl, productPad, vulTokens, kaart, filterBalk, catalogusScript, itemListLd, productLd, kruimelLd, pagina, productPagina, sitemap, ldScript, markeerMenu };
+module.exports = { MERKEN, merkenLijst, FIETSCATEGORIEEN, isFiets, vandaag, aanbiedingActief, actuelePrijs, OPENINGSTIJDEN, DAGNAMEN, DAGVOLGORDE, tijdenRegel, BASIS, DIENSTEN, PAGINAS, esc, getal, prijsTekst, fotoUrl, grootUrl, productPad, vulTokens, kaart, filterBalk, catalogusScript, itemListLd, productLd, kruimelLd, pagina, productPagina, sitemap, ldScript, markeerMenu };

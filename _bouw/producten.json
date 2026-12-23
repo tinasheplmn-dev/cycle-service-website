@@ -25,6 +25,31 @@
       "id": "onderdelen",
       "naam": "Onderdelen",
       "icoon": "kettingblad"
+    },
+    {
+      "id": "accessoires",
+      "naam": "Accessoires",
+      "icoon": "lamp"
+    },
+    {
+      "id": "onderhoud",
+      "naam": "Onderhoud",
+      "icoon": "olie"
+    },
+    {
+      "id": "helmen",
+      "naam": "Helmen",
+      "icoon": "helm"
+    },
+    {
+      "id": "schoenen",
+      "naam": "Schoenen",
+      "icoon": "schoen"
+    },
+    {
+      "id": "voeding",
+      "naam": "Voeding",
+      "icoon": "bidon"
     }
   ],
   "producten": [

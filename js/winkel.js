@@ -12,6 +12,8 @@
   /* ---------- opslag ---------- */
   function leesMand() { try { var m = JSON.parse(localStorage.getItem(SLEUTEL) || '[]'); return Array.isArray(m) ? m : []; } catch (e) { return []; } }
   function bewaar(m) { try { localStorage.setItem(SLEUTEL, JSON.stringify(m)); } catch (e) {} teken(); document.dispatchEvent(new CustomEvent('mand-gewijzigd')); }
+  /* fietsen: één per bestelling; artikelen (onderdelen, helmen, voeding ...) tot tien */
+  function fietsCat(r) { return ['race', 'gravel', 'mtb', 'ebike'].indexOf(r.categorie) > -1; }
   var catalogus = (function () { var el = document.getElementById('catalogus'); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } })();
   function product(id) { return catalogus && catalogus.producten.find(function (p) { return p.id === id; }); }
 
@@ -26,7 +28,7 @@
     var m = leesMand();
     var nieuw = { id: info.id, keuzes: keuzes || [] };
     var r = m.find(function (x) { return sleutel(x) === sleutel(nieuw); });
-    var max = info.categorie === 'onderdelen' ? 10 : 1;
+    var max = fietsCat(info) ? 1 : 10;
     if (r) r.aantal = Math.min(max, r.aantal + 1);
     else m.push({ id: info.id, keuzes: nieuw.keuzes, aantal: 1, merk: info.merk, naam: info.naam, maat: uitvoering(info, nieuw.keuzes), prijs: info.prijs, foto: info.foto || '', categorie: info.categorie });
     bewaar(m);
@@ -48,7 +50,7 @@
           '<p class="mand-noot">Fietsen haal je rijklaar afgesteld op in de winkel aan de Handelsweg 1-A.</p>' +
           '<a class="knop knop-vol" href="afrekenen.html">Afrekenen ' + ico('pijl') + '</a>' +
           '<button type="button" class="knop knop-lijn" data-mand-sluit>Verder winkelen</button>' +
-          '<p class="powered">Webshop powered by Mettafel</p>' +
+          '<p class="powered">Webshop powered by ServeMore.nl</p>' +
         '</footer>' +
       '</aside>';
     document.body.appendChild(paneel);
@@ -58,7 +60,7 @@
       if (!knop) return;
       var m = leesMand(), id = knop.dataset.regel, r = m.find(function (x) { return sleutel(x) === id; });
       if (!r) return;
-      var max = r.categorie === 'onderdelen' ? 10 : 1;
+      var max = fietsCat(r) ? 1 : 10;
       if (knop.dataset.actie === 'plus') r.aantal = Math.min(max, r.aantal + 1);
       if (knop.dataset.actie === 'min') r.aantal = Math.max(1, r.aantal - 1);
       if (knop.dataset.actie === 'weg') m = m.filter(function (x) { return sleutel(x) !== id; });
@@ -95,7 +97,7 @@
     }
     voet.hidden = false;
     regels.innerHTML = m.map(function (r) {
-      var max = r.categorie === 'onderdelen' ? 10 : 1, k = tekst(sleutel(r));
+      var max = fietsCat(r) ? 1 : 10, k = tekst(sleutel(r));
       return '<div class="mand-regel">' +
         (r.foto ? '<img src="' + tekst(fotoUrl(r.foto)) + '" alt="" width="96" height="72">' : '<span class="mand-foto-leeg">' + ico('fiets') + '</span>') +
         '<div class="mand-info"><strong>' + tekst(r.merk) + ' ' + tekst(r.naam) + '</strong>' + (r.maat ? '<small>' + tekst(r.maat) + '</small>' : '') +
